@@ -1,0 +1,29 @@
+<section class="odd-manifesto">
+  <div class="odd-manifesto__meta">
+    <span class="odd-eyebrow">{{ section.settings.eyebrow | escape }}</span>
+    <span class="odd-manifesto__asterisk" aria-hidden="true">✳</span>
+  </div>
+  <div class="odd-manifesto__body">
+    <h2>{{ section.settings.heading | escape }}</h2>
+    <div>
+      <p>{{ section.settings.copy | escape }}</p>
+      {% if section.settings.link_label != blank %}
+        <a class="odd-text-link" href="{{ section.settings.link | default: routes.all_products_collection_url }}">{{ section.settings.link_label | escape }} <span aria-hidden="true">↗</span></a>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+{% schema %}
+{
+  "name": "ODD — Manifesto",
+  "settings": [
+    { "type": "text", "id": "eyebrow", "label": "Eyebrow", "default": "A NOTE FROM THE DEPARTMENT" },
+    { "type": "text", "id": "heading", "label": "Heading", "default": "For the ones who never got the memo." },
+    { "type": "textarea", "id": "copy", "label": "Copy", "default": "The collectors, the makers, the midnight thinkers. The people with too many tabs open and a point of view that won't fit in a box. Consider this your place." },
+    { "type": "text", "id": "link_label", "label": "Link label", "default": "Meet your new favorite things" },
+    { "type": "url", "id": "link", "label": "Link" }
+  ],
+  "presets": [{ "name": "ODD — Manifesto" }]
+}
+{% endschema %}

@@ -1,55 +1,54 @@
-<footer>
-  <div class="footer__copyright">
-    &copy;
-    {{ 'now' | date: '%Y' }}
-    {{ shop.name | link_to: routes.root_url }}, {{ powered_by_link }}
-  </div>
-
-  <div class="footer__links">
-    {% for link in section.settings.menu.links %}
-      {{ link.title | link_to: link.url }}
-    {% endfor %}
-  </div>
-
-  <div class="footer__payment">
-    {% if section.settings.show_payment_icons %}
-      {% for type in shop.enabled_payment_types %}
-        {{ type | payment_type_svg_tag }}
-      {% endfor %}
+<footer class="odd-footer">
+  <div class="odd-footer__top">
+    <div>
+      <a class="odd-footer__wordmark" href="{{ routes.root_url }}">ODD<span>®</span></a>
+      <p>{{ section.settings.footer_copy | default: 'A department for the beautifully out of place.' | escape }}</p>
+    </div>
+    {% if section.settings.menu != blank %}
+      <nav class="odd-footer__links" aria-label="Footer navigation">
+        {% for link in section.settings.menu.links %}
+          <a href="{{ link.url }}">{{ link.title | escape }}</a>
+        {% endfor %}
+      </nav>
     {% endif %}
+    <div class="odd-footer__newsletter">
+      <span class="odd-eyebrow">THE ODD LIST</span>
+      <p>Dispatches from the other side.</p>
+      <a href="#newsletter">Join the list <span aria-hidden="true">↗</span></a>
+    </div>
+  </div>
+  <div class="odd-footer__bottom">
+    <span>© {{ 'now' | date: '%Y' }} {{ shop.name | escape }}. Stay strange.</span>
+    {% if section.settings.show_payment_icons %}
+      <div class="odd-footer__payment" aria-label="Accepted payment methods">
+        {% for type in shop.enabled_payment_types %}
+          {{ type | payment_type_svg_tag }}
+        {% endfor %}
+      </div>
+    {% endif %}
+    <span>{{ powered_by_link }}</span>
   </div>
 </footer>
 
-{% stylesheet %}
-  footer {
-    display: flex;
-    justify-content: space-between;
-    margin-top: 2rem;
-  }
-  footer a {
-    text-decoration: none;
-    color: var(--color-foreground);
-  }
-  footer .footer__links,
-  footer .footer__payment {
-    display: flex;
-    gap: 1rem;
-  }
-{% endstylesheet %}
-
 {% schema %}
 {
-  "name": "t:general.footer",
+  "name": "ODD footer",
   "settings": [
     {
       "type": "link_list",
       "id": "menu",
-      "label": "t:labels.menu"
+      "label": "Footer menu"
+    },
+    {
+      "type": "text",
+      "id": "footer_copy",
+      "label": "Footer copy",
+      "default": "A department for the beautifully out of place."
     },
     {
       "type": "checkbox",
       "id": "show_payment_icons",
-      "label": "t:labels.show_payment_icons",
+      "label": "Show payment icons",
       "default": true
     }
   ]
