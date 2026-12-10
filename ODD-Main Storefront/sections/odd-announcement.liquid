@@ -1,0 +1,154 @@
+{% comment %}
+  01 — Announcement bar.
+  A scrolling ticker of short messages (each message is a block).
+  The list is rendered twice so the loop is seamless; the copy is
+  hidden from screen readers so messages are only read once.
+  Hover or focus pauses the ticker. Reduced-motion users get a static bar.
+{% endcomment %}
+
+{%- assign speed = section.settings.speed | default: 40 -%}
+
+<div
+  class="announce full-width"
+  style="--announce-speed: {{ speed }}s;"
+  {% if section.settings.style == 'accent' %}
+    data-style="accent"
+  {% endif %}
+>
+  {%- if section.blocks.size > 0 -%}
+    <div class="announce__track">
+      {%- for pass in (1..2) -%}
+        <ul class="announce__list" role="list" {% if pass == 2 %}aria-hidden="true"{% endif %}>
+          {%- for block in section.blocks -%}
+            <li class="announce__item" {% if pass == 1 %}{{ block.shopify_attributes }}{% endif %}>
+              {%- if block.settings.link != blank -%}
+                <a href="{{ block.settings.link }}" {% if pass == 2 %}tabindex="-1"{% endif %}>
+                  {{- block.settings.text | escape -}}
+                </a>
+              {%- else -%}
+                {{- block.settings.text | escape -}}
+              {%- endif -%}
+              <span class="announce__sep" aria-hidden="true">✺</span>
+            </li>
+          {%- endfor -%}
+        </ul>
+      {%- endfor -%}
+    </div>
+  {%- endif -%}
+</div>
+
+{% stylesheet %}
+  .announce {
+    overflow: hidden;
+    background: var(--c-text);
+    color: var(--c-bg);
+    border-bottom: 1px solid var(--c-line);
+  }
+  .announce[data-style='accent'] {
+    background: var(--c-accent);
+    color: var(--c-on-accent);
+  }
+  .announce__track {
+    display: flex;
+    width: max-content;
+    animation: odd-marquee var(--announce-speed) linear infinite;
+  }
+  .announce:hover .announce__track,
+  .announce:focus-within .announce__track {
+    animation-play-state: paused;
+  }
+  .announce__list {
+    display: flex;
+    list-style: none;
+    padding: 0;
+  }
+  .announce__item {
+    display: flex;
+    align-items: center;
+    gap: 1.75rem;
+    padding: 0.6rem 0 0.6rem 1.75rem;
+    font-size: var(--fs-xs);
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .announce__item a {
+    text-decoration: none;
+  }
+  .announce__item a:hover {
+    text-decoration: underline;
+  }
+  .announce__sep {
+    font-size: 0.9rem;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .announce__track {
+      animation: none;
+      width: auto;
+      justify-content: center;
+    }
+    .announce__list[aria-hidden='true'] {
+      display: none;
+    }
+    .announce__list {
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "ODD — Announcement",
+  "tag": "aside",
+  "class": "odd-announcement-section",
+  "settings": [
+    {
+      "type": "select",
+      "id": "style",
+      "label": "Color",
+      "options": [
+        { "value": "inverse", "label": "Inverse (off-white / black)" },
+        { "value": "accent", "label": "Accent (acid / green)" }
+      ],
+      "default": "accent"
+    },
+    {
+      "type": "range",
+      "id": "speed",
+      "label": "Loop duration",
+      "min": 15,
+      "max": 80,
+      "step": 5,
+      "unit": "s",
+      "default": 40
+    }
+  ],
+  "blocks": [
+    {
+      "type": "message",
+      "name": "Message",
+      "settings": [
+        { "type": "text", "id": "text", "label": "Text", "default": "New drop every Friday" },
+        { "type": "url", "id": "link", "label": "Link" }
+      ]
+    }
+  ],
+  "max_blocks": 8,
+  "enabled_on": {
+    "groups": ["header"]
+  },
+  "presets": [
+    {
+      "name": "ODD — Announcement",
+      "blocks": [
+        { "type": "message", "settings": { "text": "Drop 07: Glitch Garden is live" } },
+        { "type": "message", "settings": { "text": "Free shipping over $75" } },
+        { "type": "message", "settings": { "text": "Artist-run. Weirdo-approved." } },
+        { "type": "message", "settings": { "text": "New oddities every Friday" } }
+      ]
+    }
+  ]
+}
+{% endschema %}

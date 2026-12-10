@@ -1,0 +1,243 @@
+{% comment %}
+  06 — Editorial / campaign banner.
+  Magazine-spread layout for a collab or limited release: a large image
+  with a halftone overlay, a vertical "cover line", a giant headline,
+  a short story and "spec" details (blocks) like edition size or date.
+  Layout can be flipped (image left / right).
+{% endcomment %}
+
+<section
+  class="editorial full-width{% if section.settings.flip %} editorial--flip{% endif %}"
+  aria-labelledby="EditorialTitle-{{ section.id }}"
+>
+  <div class="page-width editorial__grid">
+    <div class="editorial__media" data-reveal>
+      {%- if section.settings.image != blank -%}
+        {{
+          section.settings.image
+          | image_url: width: 1600
+          | image_tag:
+            widths: '600, 800, 1000, 1200, 1600',
+            sizes: '(min-width: 1024px) 55vw, 100vw',
+            loading: 'lazy'
+        }}
+      {%- else -%}
+        <div class="editorial__art" aria-hidden="true">
+          <span class="editorial__art-a">GLITCH</span>
+          <span class="editorial__art-b">GARDEN</span>
+          <span class="editorial__art-c">✺</span>
+        </div>
+      {%- endif -%}
+      <span class="editorial__spine" aria-hidden="true">{{ section.settings.spine | escape }}</span>
+    </div>
+
+    <div class="editorial__copy" data-reveal>
+      <p class="eyebrow">
+        <span class="eyebrow__num">{{ section.settings.number | escape }}</span>
+        {{ section.settings.eyebrow | escape }}
+      </p>
+      <h2 class="editorial__title" id="EditorialTitle-{{ section.id }}">
+        {{- section.settings.heading | escape | newline_to_br -}}
+      </h2>
+      {%- if section.settings.text != blank -%}
+        <div class="editorial__text rte">{{ section.settings.text }}</div>
+      {%- endif -%}
+
+      {%- if section.blocks.size > 0 -%}
+        <dl class="editorial__specs">
+          {%- for block in section.blocks -%}
+            <div {{ block.shopify_attributes }}>
+              <dt>{{ block.settings.label | escape }}</dt>
+              <dd>{{ block.settings.value | escape }}</dd>
+            </div>
+          {%- endfor -%}
+        </dl>
+      {%- endif -%}
+
+      {%- if section.settings.cta_label != blank -%}
+        <a class="btn btn--accent" href="{{ section.settings.cta_link | default: routes.all_products_collection_url }}">
+          {{- section.settings.cta_label | escape -}}
+          {% render 'icon', name: 'arrow' %}
+        </a>
+      {%- endif -%}
+    </div>
+  </div>
+</section>
+
+{% stylesheet %}
+  .editorial {
+    margin-block: calc(var(--section-gap) / 2);
+    padding-block: var(--section-gap);
+    background: var(--c-surface);
+    border-block: 1px solid var(--c-line);
+  }
+  .editorial__grid {
+    display: grid;
+    gap: var(--sp-5);
+    align-items: center;
+  }
+  .editorial__media {
+    position: relative;
+    aspect-ratio: 4 / 5;
+    overflow: hidden;
+    border: 1.5px solid var(--c-text);
+  }
+  .editorial__media img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    filter: grayscale(1) contrast(1.15);
+  }
+  /* Halftone dots printed over the image */
+  .editorial__media::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(var(--halftone) 1.2px, transparent 1.5px);
+    background-size: 7px 7px;
+    mix-blend-mode: multiply;
+    pointer-events: none;
+  }
+  [data-theme='dark'] .editorial__media::after {
+    mix-blend-mode: screen;
+  }
+  .editorial__art {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 1.5rem;
+    background: var(--c-accent);
+    color: var(--c-on-accent);
+    overflow: hidden;
+  }
+  .editorial__art-a,
+  .editorial__art-b {
+    font-family: var(--font-display);
+    font-size: clamp(3.5rem, 15vw, 9rem);
+    line-height: 0.8;
+    letter-spacing: -0.04em;
+  }
+  .editorial__art-b {
+    align-self: flex-end;
+    color: transparent;
+    -webkit-text-stroke: 2px var(--c-on-accent);
+  }
+  .editorial__art-c {
+    position: absolute;
+    right: 1.25rem;
+    top: 1rem;
+    font-size: 4rem;
+    animation: odd-rotate 12s linear infinite;
+  }
+  .editorial__spine {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    z-index: 2;
+    padding: 0.5rem 0.75rem;
+    background: var(--c-text);
+    color: var(--c-bg);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+  }
+  .editorial__copy > * + * {
+    margin-top: var(--sp-4);
+  }
+  .editorial__title {
+    font-size: clamp(2.6rem, 7vw, 6rem);
+    line-height: 0.88;
+  }
+  .editorial__text {
+    max-width: 48ch;
+    color: var(--c-soft);
+    font-size: var(--fs-lead);
+  }
+  .editorial__specs {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+    border-top: 1px solid var(--c-line-strong);
+  }
+  .editorial__specs > div {
+    padding: var(--sp-3) var(--sp-3) var(--sp-3) 0;
+    border-bottom: 1px solid var(--c-line);
+  }
+  .editorial__specs dt {
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--c-muted);
+  }
+  .editorial__specs dd {
+    margin: 0.25rem 0 0;
+    font-family: var(--font-display);
+    font-size: 1.4rem;
+    text-transform: uppercase;
+  }
+
+  @media (min-width: 1024px) {
+    .editorial__grid {
+      grid-template-columns: 7fr 5fr;
+      gap: var(--sp-6);
+    }
+    .editorial--flip .editorial__media {
+      order: 2;
+    }
+    .editorial__spine {
+      left: auto;
+      right: 0;
+      bottom: auto;
+      top: 0;
+      writing-mode: vertical-rl;
+      padding: 0.9rem 0.5rem;
+    }
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "ODD — Editorial",
+  "settings": [
+    { "type": "text", "id": "number", "label": "Number", "default": "03" },
+    { "type": "text", "id": "eyebrow", "label": "Label", "default": "Limited release" },
+    { "type": "textarea", "id": "heading", "label": "Headline", "default": "Glitch\nGarden" },
+    {
+      "type": "richtext",
+      "id": "text",
+      "label": "Story",
+      "default": "<p>A collab with risograph duo Static Moss: corrupted botanicals on heavyweight tees, a 3-colour print set and a blind-box creature that only grows in broken code.</p>"
+    },
+    { "type": "image_picker", "id": "image", "label": "Image" },
+    { "type": "text", "id": "spine", "label": "Cover line", "default": "Drop 07 — Collab series" },
+    { "type": "checkbox", "id": "flip", "label": "Image on the right", "default": false },
+    { "type": "text", "id": "cta_label", "label": "Button label", "default": "Explore the drop" },
+    { "type": "url", "id": "cta_link", "label": "Button link" }
+  ],
+  "blocks": [
+    {
+      "type": "spec",
+      "name": "Spec",
+      "settings": [
+        { "type": "text", "id": "label", "label": "Label", "default": "Edition" },
+        { "type": "text", "id": "value", "label": "Value", "default": "300 pcs" }
+      ]
+    }
+  ],
+  "max_blocks": 4,
+  "presets": [
+    {
+      "name": "ODD — Editorial",
+      "category": "ODD",
+      "blocks": [
+        { "type": "spec", "settings": { "label": "Edition", "value": "300 pcs" } },
+        { "type": "spec", "settings": { "label": "Artists", "value": "Static Moss" } },
+        { "type": "spec", "settings": { "label": "Drops", "value": "Fri 20:00" } }
+      ]
+    }
+  ]
+}
+{% endschema %}

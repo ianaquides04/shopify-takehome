@@ -1,0 +1,539 @@
+{% comment %}
+  Collection page.
+  - Uses Shopify's native Storefront Filtering (`collection.filters`) —
+    turn filters on in Shopify admin → Apps → Search & Discovery.
+  - Sorting uses `collection.sort_options`.
+  - Filters & sort live in one GET form. With JavaScript the page
+    updates as soon as you change something; without it, press Apply.
+  - Desktop: filter sidebar. Mobile/tablet: "Filter" button opens a
+    full-screen panel.
+{% endcomment %}
+
+{%- liquid
+  assign sort_by = collection.sort_by | default: collection.default_sort_by
+  assign form_id = 'CollectionFilters-' | append: section.id
+  assign active_count = 0
+  for filter in collection.filters
+    assign active_count = active_count | plus: filter.active_values.size
+    if filter.type == 'price_range'
+      if filter.min_value.value != nil or filter.max_value.value != nil
+        assign active_count = active_count | plus: 1
+      endif
+    endif
+  endfor
+-%}
+
+<div class="coll">
+  <header class="coll__head">
+    <nav class="crumbs" aria-label="Breadcrumb">
+      <a href="{{ routes.root_url }}">Home</a>
+      <span aria-hidden="true">/</span>
+      <a href="{{ routes.collections_url }}">Departments</a>
+      <span aria-hidden="true">/</span>
+      <span aria-current="page">{{ collection.title | escape }}</span>
+    </nav>
+    <div class="coll__title-row">
+      <h1 class="coll__title">{{ collection.title | escape }}</h1>
+      <span class="count-pill">{{ collection.products_count }} items</span>
+    </div>
+    {%- if collection.description != blank -%}
+      <div class="coll__desc rte">{{ collection.description }}</div>
+    {%- endif -%}
+  </header>
+
+  {%- paginate collection.products by section.settings.per_page -%}
+    <div class="coll__toolbar">
+      {%- if section.settings.enable_filters and collection.filters.size > 0 -%}
+        <button type="button" class="btn btn--ghost coll__filter-btn" data-filter-toggle aria-controls="FilterPanel-{{ section.id }}" aria-expanded="false">
+          Filter{% if active_count > 0 %} ({{ active_count }}){% endif %}
+        </button>
+      {%- endif -%}
+
+      <p class="coll__showing">
+        Showing {{ paginate.current_offset | plus: 1 | at_most: collection.products_count }}–{{ paginate.current_offset | plus: collection.products.size }}
+        of {{ collection.products_count }}
+      </p>
+
+      {%- if section.settings.enable_sorting -%}
+        <div class="coll__sort">
+          <label for="SortBy-{{ section.id }}" class="field__label">Sort</label>
+          <select id="SortBy-{{ section.id }}" class="select" name="sort_by" form="{{ form_id }}">
+            {%- for option in collection.sort_options -%}
+              <option value="{{ option.value | escape }}" {% if option.value == sort_by %}selected{% endif %}>
+                {{- option.name | escape -}}
+              </option>
+            {%- endfor -%}
+          </select>
+        </div>
+      {%- endif -%}
+    </div>
+
+    {%- if active_count > 0 -%}
+      <ul class="chips" role="list" aria-label="Active filters">
+        {%- for filter in collection.filters -%}
+          {%- for value in filter.active_values -%}
+            <li>
+              <a class="chip" href="{{ value.url_to_remove }}">
+                {{ filter.label | escape }}: {{ value.label | escape }}
+                {% render 'icon', name: 'close' %}
+                <span class="visually-hidden">Remove filter</span>
+              </a>
+            </li>
+          {%- endfor -%}
+          {%- if filter.type == 'price_range' -%}
+            {%- if filter.min_value.value != nil or filter.max_value.value != nil -%}
+              <li>
+                <a class="chip" href="{{ filter.url_to_remove }}">
+                  {{ filter.min_value.value | default: 0 | money }}–{{ filter.max_value.value | default: filter.range_max | money }}
+                  {% render 'icon', name: 'close' %}
+                  <span class="visually-hidden">Remove price filter</span>
+                </a>
+              </li>
+            {%- endif -%}
+          {%- endif -%}
+        {%- endfor -%}
+        <li><a class="chip chip--clear" href="{{ collection.url }}?sort_by={{ sort_by }}">Clear all</a></li>
+      </ul>
+    {%- endif -%}
+
+    <div class="coll__layout{% if section.settings.enable_filters and collection.filters.size > 0 %} coll__layout--filters{% endif %}">
+      {%- if section.settings.enable_filters and collection.filters.size > 0 -%}
+        <aside class="filters" id="FilterPanel-{{ section.id }}" data-filter-panel aria-label="Filters">
+          <form id="{{ form_id }}" class="filters__form" action="{{ collection.url }}" method="get" data-filter-form>
+            <div class="filters__top">
+              <h2 class="filters__heading">Filter</h2>
+              <button type="button" class="icon-btn filters__close" data-filter-toggle>
+                {% render 'icon', name: 'close' %}
+                <span class="visually-hidden">Close filters</span>
+              </button>
+            </div>
+
+            {%- for filter in collection.filters -%}
+              <details class="filter" {% if forloop.index <= 3 or filter.active_values.size > 0 %}open{% endif %}>
+                <summary class="filter__summary">
+                  {{ filter.label | escape }}
+                  {%- if filter.active_values.size > 0 -%}
+                    <span class="filter__badge">{{ filter.active_values.size }}</span>
+                  {%- endif -%}
+                  {% render 'icon', name: 'plus' %}
+                </summary>
+
+                {%- case filter.type -%}
+                  {%- when 'price_range' -%}
+                    <div class="filter__price">
+                      <div class="field">
+                        <label class="field__label" for="Min-{{ filter.param_name | handleize }}">From</label>
+                        <input
+                          class="input"
+                          type="number"
+                          inputmode="decimal"
+                          id="Min-{{ filter.param_name | handleize }}"
+                          name="{{ filter.min_value.param_name }}"
+                          value="{% if filter.min_value.value %}{{ filter.min_value.value | money_without_currency | remove: ',' }}{% endif %}"
+                          placeholder="0"
+                          min="0"
+                        >
+                      </div>
+                      <div class="field">
+                        <label class="field__label" for="Max-{{ filter.param_name | handleize }}">To</label>
+                        <input
+                          class="input"
+                          type="number"
+                          inputmode="decimal"
+                          id="Max-{{ filter.param_name | handleize }}"
+                          name="{{ filter.max_value.param_name }}"
+                          value="{% if filter.max_value.value %}{{ filter.max_value.value | money_without_currency | remove: ',' }}{% endif %}"
+                          placeholder="{{ filter.range_max | money_without_currency | remove: ',' }}"
+                          min="0"
+                        >
+                      </div>
+                    </div>
+                  {%- else -%}
+                    <ul class="filter__list" role="list">
+                      {%- for value in filter.values -%}
+                        {%- assign input_id = 'Filter-' | append: filter.param_name | append: '-' | append: forloop.index | handleize -%}
+                        <li>
+                          <input
+                            type="checkbox"
+                            class="filter__check"
+                            id="{{ input_id }}"
+                            name="{{ value.param_name }}"
+                            value="{{ value.value }}"
+                            {% if value.active %}checked{% endif %}
+                            {% if value.count == 0 and value.active == false %}disabled{% endif %}
+                          >
+                          <label for="{{ input_id }}" class="filter__label">
+                            <span>{{ value.label | escape }}</span>
+                            <span class="filter__count">{{ value.count }}</span>
+                          </label>
+                        </li>
+                      {%- endfor -%}
+                    </ul>
+                {%- endcase -%}
+              </details>
+            {%- endfor -%}
+
+            <div class="filters__actions">
+              <button type="submit" class="btn btn--accent btn--block">Apply</button>
+              <a href="{{ collection.url }}" class="link-arrow">Clear all</a>
+            </div>
+          </form>
+        </aside>
+      {%- else -%}
+        <form id="{{ form_id }}" action="{{ collection.url }}" method="get" data-filter-form hidden></form>
+      {%- endif -%}
+
+      <div class="coll__results">
+        {%- if collection.products.size > 0 -%}
+          <ul class="product-grid{% unless section.settings.enable_filters and collection.filters.size > 0 %} product-grid--4{% endunless %}" role="list">
+            {%- for product in collection.products -%}
+              <li>
+                {% render 'product-card',
+                  product: product,
+                  index: forloop.index0,
+                  eager: forloop.first,
+                  sizes: '(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw'
+                %}
+              </li>
+            {%- endfor -%}
+          </ul>
+        {%- else -%}
+          <div class="coll__empty">
+            <p class="h-display">Nothing odd here… yet.</p>
+            <p>Try removing a filter or check back after the next drop.</p>
+            <a class="btn btn--accent" href="{{ collection.url }}">Clear filters</a>
+          </div>
+        {%- endif -%}
+
+        {%- if paginate.pages > 1 -%}
+          <nav aria-label="Pagination">
+            <ul class="pagination" role="list">
+              {%- if paginate.previous -%}
+                <li><a href="{{ paginate.previous.url }}" aria-label="Previous page">{% render 'icon', name: 'arrow-left' %}</a></li>
+              {%- endif -%}
+              {%- for part in paginate.parts -%}
+                <li>
+                  {%- if part.is_link -%}
+                    <a href="{{ part.url }}">{{ part.title }}</a>
+                  {%- elsif part.title contains 'hellip' -%}
+                    <span>&hellip;</span>
+                  {%- else -%}
+                    <span aria-current="page">{{ part.title }}</span>
+                  {%- endif -%}
+                </li>
+              {%- endfor -%}
+              {%- if paginate.next -%}
+                <li><a href="{{ paginate.next.url }}" aria-label="Next page">{% render 'icon', name: 'arrow' %}</a></li>
+              {%- endif -%}
+            </ul>
+          </nav>
+        {%- endif -%}
+      </div>
+    </div>
+  {%- endpaginate -%}
+</div>
+
+{% stylesheet %}
+  .coll {
+    padding-bottom: var(--section-gap);
+  }
+  .coll__head {
+    padding-block: var(--sp-5) var(--sp-5);
+  }
+  .coll__head > * + * {
+    margin-top: var(--sp-3);
+  }
+  .coll__title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0.75rem 1rem;
+  }
+  .coll__title {
+    font-size: clamp(3rem, 11vw, 9rem);
+    line-height: 0.85;
+    overflow-wrap: anywhere;
+  }
+  .coll__desc {
+    max-width: 60ch;
+    color: var(--c-soft);
+  }
+  .coll__toolbar {
+    position: sticky;
+    top: var(--header-height);
+    z-index: 20;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-3);
+    padding-block: 0.75rem;
+    border-block: 1px solid var(--c-line);
+    background: var(--c-bg);
+  }
+  .coll__filter-btn {
+    min-height: 2.75rem;
+    padding-block: 0.5rem;
+  }
+  .coll__showing {
+    flex: 1;
+    font-size: var(--fs-small);
+    color: var(--c-muted);
+  }
+  .coll__sort {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+  .coll__sort .select {
+    min-height: 2.75rem;
+    padding-block: 0.4rem;
+    width: auto;
+  }
+  @media (max-width: 767px) {
+    .coll__showing {
+      order: 3;
+      flex-basis: 100%;
+    }
+    .coll__sort {
+      margin-left: auto;
+    }
+    .coll__sort .field__label {
+      display: none;
+    }
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: var(--sp-3);
+    list-style: none;
+    padding: 0;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 2.25rem;
+    padding: 0.3rem 0.75rem;
+    border: 1px solid var(--c-line-strong);
+    font-size: var(--fs-xs);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-decoration: none;
+  }
+  .chip svg {
+    width: 0.8rem;
+    height: 0.8rem;
+  }
+  .chip:hover {
+    background: var(--c-text);
+    color: var(--c-bg);
+  }
+  .chip--clear {
+    border-color: transparent;
+    text-decoration: underline;
+  }
+  .coll__layout {
+    display: grid;
+    gap: var(--sp-5);
+    margin-top: var(--sp-5);
+  }
+
+  /* Filter panel: full-screen on mobile/tablet, sidebar on desktop */
+  .filters {
+    position: fixed;
+    inset: 0;
+    z-index: 95;
+    padding: var(--sp-4) var(--page-margin);
+    background: var(--c-bg);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition: transform var(--dur) var(--ease), visibility 0s linear var(--dur);
+  }
+  .filters.is-open {
+    transform: none;
+    visibility: visible;
+    transition: transform var(--dur) var(--ease), visibility 0s;
+  }
+  .filters__top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: var(--sp-3);
+  }
+  .filters__heading {
+    font-size: 2rem;
+  }
+  .filter {
+    border-bottom: 1px solid var(--c-line);
+  }
+  .filter__summary {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding-block: 1rem;
+    list-style: none;
+    cursor: pointer;
+    font-size: var(--fs-small);
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  .filter__summary::-webkit-details-marker {
+    display: none;
+  }
+  .filter__summary svg {
+    width: 1rem;
+    height: 1rem;
+    margin-left: auto;
+    transition: transform var(--dur) var(--ease);
+  }
+  .filter[open] .filter__summary svg {
+    transform: rotate(45deg);
+  }
+  .filter__badge {
+    display: inline-grid;
+    place-items: center;
+    min-width: 1.25rem;
+    height: 1.25rem;
+    border-radius: 999px;
+    background: var(--c-accent);
+    color: var(--c-on-accent);
+    font-size: 0.625rem;
+  }
+  .filter__list {
+    display: grid;
+    gap: 0.15rem;
+    padding: 0 0 1rem;
+    list-style: none;
+    max-height: 18rem;
+    overflow-y: auto;
+  }
+  .filter__check {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .filter__label {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 2.5rem;
+    cursor: pointer;
+  }
+  .filter__label::before {
+    content: '';
+    flex-shrink: 0;
+    width: 1.15rem;
+    height: 1.15rem;
+    border: 1.5px solid var(--c-line-strong);
+    background: var(--c-bg);
+    transition: background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+  }
+  .filter__check:checked + .filter__label::before {
+    background: var(--c-accent);
+    border-color: var(--c-accent);
+    box-shadow: inset 0 0 0 3px var(--c-bg);
+  }
+  .filter__check:focus-visible + .filter__label::before {
+    outline: 2px solid var(--c-accent);
+    outline-offset: 2px;
+  }
+  .filter__check:disabled + .filter__label {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+  .filter__count {
+    margin-left: auto;
+    font-size: var(--fs-xs);
+    color: var(--c-muted);
+  }
+  .filter__price {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+    padding-bottom: 1rem;
+  }
+  .filters__actions {
+    display: grid;
+    justify-items: center;
+    gap: var(--sp-3);
+    margin-top: var(--sp-4);
+  }
+  .coll__empty {
+    display: grid;
+    justify-items: start;
+    gap: var(--sp-3);
+    padding: var(--sp-6) 0;
+  }
+  .coll__empty .h-display {
+    font-size: var(--fs-h2);
+  }
+
+  @media (min-width: 1024px) {
+    .coll__filter-btn {
+      display: none;
+    }
+    .coll__layout--filters {
+      grid-template-columns: 16rem minmax(0, 1fr);
+      gap: var(--sp-6);
+    }
+    .filters {
+      position: sticky;
+      top: calc(var(--header-height) + 5rem);
+      inset: auto;
+      z-index: 1;
+      align-self: start;
+      max-height: calc(100vh - var(--header-height) - 6rem);
+      padding: 0;
+      transform: none;
+      visibility: visible;
+      background: transparent;
+    }
+    .filters__close {
+      display: none;
+    }
+    .filters__heading {
+      font-size: 1.25rem;
+    }
+    .js .filters__actions .btn {
+      display: none;
+    }
+    .coll__layout--filters .product-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "t:general.collection",
+  "settings": [
+    {
+      "type": "range",
+      "id": "per_page",
+      "label": "Products per page",
+      "min": 8,
+      "max": 48,
+      "step": 4,
+      "default": 24
+    },
+    {
+      "type": "checkbox",
+      "id": "enable_filters",
+      "label": "Enable filtering",
+      "info": "Set up filters in Shopify admin → Search & Discovery app.",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "enable_sorting",
+      "label": "Enable sorting",
+      "default": true
+    }
+  ]
+}
+{% endschema %}

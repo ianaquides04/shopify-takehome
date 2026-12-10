@@ -1,0 +1,38 @@
+/*
+ * ------------------------------------------------------------
+ * IMPORTANT: The contents of this file are auto-generated.
+ *
+ * This file may be updated by the Shopify admin theme editor
+ * or related systems. Please exercise caution as any changes
+ * made to this file may be overwritten.
+ * ------------------------------------------------------------
+ */
+{
+  "type": "header",
+  "name": "t:general.header",
+  "sections": {
+    "announcement": {
+      "type": "odd-announcement",
+      "blocks": {
+        "msg-1": { "type": "message", "settings": { "text": "Drop 07: Glitch Garden is live", "link": "" } },
+        "msg-2": { "type": "message", "settings": { "text": "Free shipping over $75", "link": "" } },
+        "msg-3": { "type": "message", "settings": { "text": "Artist-run. Weirdo-approved.", "link": "" } },
+        "msg-4": { "type": "message", "settings": { "text": "New oddities every Friday", "link": "" } }
+      },
+      "block_order": ["msg-1", "msg-2", "msg-3", "msg-4"],
+      "settings": {
+        "style": "accent",
+        "speed": 40
+      }
+    },
+    "header": {
+      "type": "header",
+      "settings": {
+        "logo_width": 110,
+        "tagline": "The Uncommon\nDepartment",
+        "search_hints": "Tees, Vinyl figures, Prints, Pins, Desk mats"
+      }
+    }
+  },
+  "order": ["announcement", "header"]
+}

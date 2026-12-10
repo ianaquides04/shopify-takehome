@@ -1,0 +1,453 @@
+{% comment %}
+  Cart page (/cart).
+  A native Shopify cart form: quantities are `updates[]` inputs, the
+  note is `note`, and the checkout button has name="checkout".
+  With JavaScript, changing a quantity updates the cart automatically
+  (assets/odd.js → initCartPage). Without it, press "Update cart".
+
+  https://shopify.dev/docs/storefronts/themes/architecture/templates/cart
+{% endcomment %}
+
+{%- liquid
+  assign threshold_cents = section.settings.free_shipping_threshold | times: 100
+  assign remaining = threshold_cents | minus: cart.total_price
+  if threshold_cents > 0
+    assign progress = cart.total_price | times: 100 | divided_by: threshold_cents | at_most: 100
+  endif
+-%}
+
+<div class="cart-page">
+  <header class="cart-page__head">
+    <p class="eyebrow"><span class="eyebrow__num">✺</span> Checkout counter</p>
+    <div class="cart-page__title-row">
+      <h1>{{ 'cart.title' | t }}</h1>
+      {%- if cart.item_count > 0 -%}
+        <span class="count-pill">{{ cart.item_count }} {{ cart.item_count | pluralize: 'item', 'items' }}</span>
+      {%- endif -%}
+    </div>
+  </header>
+
+  {%- if cart.item_count == 0 -%}
+    <div class="cart-empty">
+      <p class="cart-empty__big" aria-hidden="true">?</p>
+      <h2 class="cart-empty__title">Your cart is empty.<br>That's odd.</h2>
+      <p>Go find something nobody else has.</p>
+      <div class="cart-empty__ctas">
+        <a class="btn btn--accent" href="{{ routes.all_products_collection_url }}">
+          Start shopping {% render 'icon', name: 'arrow' %}
+        </a>
+        <a class="btn btn--ghost" href="{{ routes.collections_url }}">Browse departments</a>
+      </div>
+    </div>
+  {%- else -%}
+    <form action="{{ routes.cart_url }}" method="post" class="cart" data-cart-form novalidate>
+      <div class="cart__main">
+        {%- if threshold_cents > 0 -%}
+          <div class="ship-bar">
+            <p class="ship-bar__text">
+              {%- if remaining > 0 -%}
+                You're <strong>{{ remaining | money }}</strong> away from free shipping.
+              {%- else -%}
+                <strong>Free shipping unlocked.</strong> Nice.
+              {%- endif -%}
+            </p>
+            <div class="ship-bar__track" role="progressbar" aria-label="Progress to free shipping" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ progress }}">
+              <span style="width: {{ progress }}%"></span>
+            </div>
+          </div>
+        {%- endif -%}
+
+        <ul class="cart__items" role="list">
+          {%- for item in cart.items -%}
+            <li class="line">
+              <a class="line__media" href="{{ item.url }}" tabindex="-1" aria-hidden="true">
+                {%- if item.image -%}
+                  {{ item.image | image_url: width: 300 | image_tag: loading: 'lazy', alt: '', sizes: '120px', widths: '150, 300' }}
+                {%- else -%}
+                  {{ 'product-1' | placeholder_svg_tag: 'placeholder' }}
+                {%- endif -%}
+              </a>
+
+              <div class="line__info">
+                <p class="card__meta">{{ item.product.type | default: item.vendor | escape }}</p>
+                <h2 class="line__title"><a href="{{ item.url }}">{{ item.product.title | escape }}</a></h2>
+                {%- unless item.product.has_only_default_variant -%}
+                  <p class="line__variant">{{ item.variant.title | escape }}</p>
+                {%- endunless -%}
+                {%- for prop in item.properties -%}
+                  {%- assign first_char = prop.first | slice: 0 -%}
+                  {%- if prop.last != blank and first_char != '_' -%}
+                    <p class="line__variant">{{ prop.first | escape }}: {{ prop.last | escape }}</p>
+                  {%- endif -%}
+                {%- endfor -%}
+                <p class="line__unit">
+                  {%- if item.original_price != item.final_price -%}
+                    <s>{{ item.original_price | money }}</s>
+                  {%- endif -%}
+                  {{ item.final_price | money }}
+                </p>
+                {%- for discount in item.line_level_discount_allocations -%}
+                  <p class="line__discount">{{ discount.discount_application.title | escape }} (−{{ discount.amount | money }})</p>
+                {%- endfor -%}
+              </div>
+
+              <div class="line__actions">
+                <div class="qty" data-qty>
+                  <button type="button" class="qty__btn" data-qty-step="-1">
+                    {% render 'icon', name: 'minus' %}<span class="visually-hidden">Decrease quantity of {{ item.product.title | escape }}</span>
+                  </button>
+                  <label for="Updates-{{ item.key }}" class="visually-hidden">Quantity of {{ item.product.title | escape }}</label>
+                  <input
+                    class="qty__input"
+                    id="Updates-{{ item.key }}"
+                    type="number"
+                    name="updates[]"
+                    value="{{ item.quantity }}"
+                    min="0"
+                    inputmode="numeric"
+                  >
+                  <button type="button" class="qty__btn" data-qty-step="1">
+                    {% render 'icon', name: 'plus' %}<span class="visually-hidden">Increase quantity of {{ item.product.title | escape }}</span>
+                  </button>
+                </div>
+                <a class="line__remove" href="{{ item.url_to_remove }}">
+                  {{- 'cart.remove' | t -}}
+                  <span class="visually-hidden"> {{ item.product.title | escape }}</span>
+                </a>
+              </div>
+
+              <p class="line__total">{{ item.final_line_price | money }}</p>
+            </li>
+          {%- endfor -%}
+        </ul>
+
+        <a class="link-arrow cart__continue" href="{{ routes.all_products_collection_url }}">
+          {% render 'icon', name: 'arrow-left' %} Keep shopping
+        </a>
+      </div>
+
+      <aside class="cart__summary" aria-labelledby="CartSummary-{{ section.id }}">
+        <h2 class="cart__summary-title" id="CartSummary-{{ section.id }}">Summary</h2>
+
+        <dl class="cart__totals">
+          {%- if cart.cart_level_discount_applications.size > 0 -%}
+            <div>
+              <dt>Items</dt>
+              <dd>{{ cart.items_subtotal_price | money }}</dd>
+            </div>
+            {%- for discount in cart.cart_level_discount_applications -%}
+              <div class="cart__discount">
+                <dt>{{ discount.title | escape }}</dt>
+                <dd>−{{ discount.total_allocated_amount | money }}</dd>
+              </div>
+            {%- endfor -%}
+          {%- endif -%}
+          <div class="cart__subtotal">
+            <dt>Subtotal</dt>
+            <dd>{{ cart.total_price | money_with_currency }}</dd>
+          </div>
+        </dl>
+        <p class="cart__fine">Taxes, discounts and shipping are calculated at checkout.</p>
+
+        {%- if section.settings.show_note -%}
+          <details class="acc cart__note">
+            <summary class="acc__summary">Add a note {% render 'icon', name: 'plus' %}</summary>
+            <label for="CartNote-{{ section.id }}" class="visually-hidden">Order note</label>
+            <textarea id="CartNote-{{ section.id }}" class="textarea" name="note" rows="3" placeholder="Gift message, special requests…">{{ cart.note }}</textarea>
+          </details>
+        {%- endif -%}
+
+        <button type="submit" name="checkout" class="btn btn--accent btn--block cart__checkout">
+          {{- 'cart.checkout' | t }} {% render 'icon', name: 'arrow' %}
+        </button>
+        <button type="submit" name="update" class="btn btn--ghost btn--block cart__update">
+          {{- 'cart.update' | t -}}
+        </button>
+
+        {%- if additional_checkout_buttons -%}
+          <div class="cart__extra">{{ content_for_additional_checkout_buttons }}</div>
+        {%- endif -%}
+      </aside>
+    </form>
+  {%- endif -%}
+</div>
+
+{% stylesheet %}
+  .cart-page {
+    padding-bottom: var(--section-gap);
+  }
+  .cart-page__head {
+    padding-block: var(--sp-5);
+  }
+  .cart-page__head > * + * {
+    margin-top: var(--sp-3);
+  }
+  .cart-page__title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 1rem;
+  }
+  .cart-page__title-row h1 {
+    font-size: clamp(3rem, 11vw, 8rem);
+    line-height: 0.85;
+  }
+
+  /* Empty state */
+  .cart-empty {
+    position: relative;
+    display: grid;
+    justify-items: start;
+    gap: var(--sp-3);
+    padding: var(--sp-6) 0;
+    border-top: 1px solid var(--c-line);
+    overflow: hidden;
+  }
+  .cart-empty__big {
+    position: absolute;
+    right: 0;
+    top: -1rem;
+    font-family: var(--font-display);
+    font-size: clamp(12rem, 35vw, 26rem);
+    line-height: 1;
+    color: transparent;
+    -webkit-text-stroke: 2px var(--c-line-strong);
+    transform: rotate(10deg);
+    pointer-events: none;
+  }
+  .cart-empty__title {
+    position: relative;
+    font-size: var(--fs-h2);
+  }
+  .cart-empty__ctas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-3);
+    margin-top: var(--sp-3);
+  }
+
+  .cart {
+    display: grid;
+    gap: var(--sp-5);
+  }
+  .cart.is-updating .cart__items {
+    opacity: 0.5;
+    pointer-events: none;
+  }
+  .ship-bar {
+    padding: var(--sp-3);
+    border: 1px solid var(--c-line-strong);
+    margin-bottom: var(--sp-4);
+  }
+  .ship-bar__text {
+    font-size: var(--fs-small);
+  }
+  .ship-bar__track {
+    height: 0.5rem;
+    margin-top: 0.6rem;
+    background: var(--c-surface-2);
+  }
+  .ship-bar__track span {
+    display: block;
+    height: 100%;
+    background: var(--c-accent);
+    transition: width var(--dur-slow) var(--ease);
+  }
+  .cart__items {
+    list-style: none;
+    padding: 0;
+    border-top: 1px solid var(--c-line-strong);
+  }
+
+  /* One cart line. Mobile: image left, info right, actions below. */
+  .line {
+    display: grid;
+    grid-template-columns: 6rem minmax(0, 1fr);
+    grid-template-areas:
+      'media info'
+      'media actions'
+      'media total';
+    gap: 0.5rem var(--sp-3);
+    padding-block: var(--sp-4);
+    border-bottom: 1px solid var(--c-line);
+  }
+  .line__media {
+    grid-area: media;
+    position: relative;
+    display: block;
+    aspect-ratio: 4 / 5;
+    overflow: hidden;
+    background: var(--c-surface);
+    border: 1px solid var(--c-line);
+    align-self: start;
+  }
+  .line__media img,
+  .line__media svg {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .line__media svg {
+    fill: var(--c-muted);
+  }
+  .line__info {
+    grid-area: info;
+    display: grid;
+    gap: 0.2rem;
+  }
+  .line__title {
+    font-family: var(--font-body);
+    font-size: 1.05rem;
+    font-weight: 700;
+    line-height: 1.25;
+    text-transform: none;
+    letter-spacing: 0;
+  }
+  .line__title a {
+    text-decoration: none;
+  }
+  .line__title a:hover {
+    text-decoration: underline;
+  }
+  .line__variant,
+  .line__unit {
+    font-size: var(--fs-small);
+    color: var(--c-muted);
+  }
+  .line__unit s {
+    margin-right: 0.35rem;
+  }
+  .line__discount {
+    font-size: var(--fs-xs);
+    color: var(--c-accent-text);
+    font-weight: 700;
+  }
+  .line__actions {
+    grid-area: actions;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-3);
+    margin-top: 0.4rem;
+  }
+  .line__actions .qty {
+    height: 2.75rem;
+  }
+  .line__remove {
+    font-size: var(--fs-xs);
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--c-muted);
+  }
+  .line__remove:hover {
+    color: var(--c-sale);
+  }
+  .line__total {
+    grid-area: total;
+    font-weight: 700;
+    font-size: 1.1rem;
+  }
+  .cart__continue {
+    margin-top: var(--sp-4);
+  }
+
+  /* Summary */
+  .cart__summary {
+    align-self: start;
+    padding: var(--sp-4);
+    border: 1.5px solid var(--c-text);
+    background: var(--c-surface);
+    box-shadow: 8px 8px 0 0 var(--c-shadow);
+  }
+  .cart__summary > * + * {
+    margin-top: var(--sp-3);
+  }
+  .cart__summary-title {
+    font-size: 1.75rem;
+  }
+  .cart__totals > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-block: 0.5rem;
+  }
+  .cart__totals dd {
+    margin: 0;
+    font-weight: 700;
+  }
+  .cart__discount dd {
+    color: var(--c-accent-text);
+  }
+  .cart__subtotal {
+    border-top: 1px solid var(--c-line-strong);
+    margin-top: 0.25rem;
+    padding-top: 0.9rem !important;
+    font-size: 1.2rem;
+  }
+  .cart__fine {
+    font-size: var(--fs-xs);
+    color: var(--c-muted);
+  }
+  .cart__note .textarea {
+    margin-bottom: 1rem;
+    resize: vertical;
+  }
+  .cart__checkout {
+    min-height: 3.75rem;
+    font-size: var(--fs-body);
+  }
+  /* With JavaScript, quantities update automatically, so hide the manual button */
+  .js .cart__update {
+    display: none;
+  }
+
+  @media (min-width: 768px) {
+    .line {
+      grid-template-columns: 8rem minmax(0, 1fr) auto;
+      grid-template-areas:
+        'media info total'
+        'media actions total';
+      align-items: start;
+    }
+    .line__total {
+      text-align: right;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .cart {
+      grid-template-columns: minmax(0, 1fr) 24rem;
+      gap: var(--sp-6);
+      align-items: start;
+    }
+    .cart__summary {
+      position: sticky;
+      top: calc(var(--header-height) + 1.5rem);
+    }
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "t:general.cart",
+  "settings": [
+    {
+      "type": "range",
+      "id": "free_shipping_threshold",
+      "label": "Free shipping threshold",
+      "info": "In your store currency. Set to 0 to hide the progress bar.",
+      "min": 0,
+      "max": 300,
+      "step": 5,
+      "default": 75
+    },
+    {
+      "type": "checkbox",
+      "id": "show_note",
+      "label": "Allow order notes",
+      "default": true
+    }
+  ]
+}
+{% endschema %}

@@ -1,0 +1,171 @@
+{% comment %}
+  03 — Brand introduction ("manifesto").
+  A big statement on the right with a label column on the left, followed
+  by short "points" (blocks) laid out like an index.
+{% endcomment %}
+
+<section class="intro odd-section" aria-labelledby="IntroTitle-{{ section.id }}">
+  <div class="intro__grid">
+    <div class="intro__label">
+      <p class="eyebrow">
+        <span class="eyebrow__num">{{ section.settings.number | escape }}</span>
+        {{ section.settings.eyebrow | escape }}
+      </p>
+    </div>
+
+    <div class="intro__main">
+      <h2 class="intro__statement" id="IntroTitle-{{ section.id }}" data-reveal>
+        {%- assign parts = section.settings.statement | escape | split: '*' -%}
+        {%- for part in parts -%}
+          {%- assign odd_part = forloop.index0 | modulo: 2 -%}
+          {%- if odd_part == 1 -%}<span class="mark mark--wrap">{{ part }}</span>{%- else -%}{{ part }}{%- endif -%}
+        {%- endfor -%}
+      </h2>
+      {%- if section.settings.text != blank -%}
+        <div class="intro__text rte" data-reveal>{{ section.settings.text }}</div>
+      {%- endif -%}
+      {%- if section.settings.link_label != blank -%}
+        <a class="link-arrow" href="{{ section.settings.link | default: routes.collections_url }}">
+          {{- section.settings.link_label | escape -}}
+          {% render 'icon', name: 'arrow' %}
+        </a>
+      {%- endif -%}
+    </div>
+  </div>
+
+  {%- if section.blocks.size > 0 -%}
+    <ul class="intro__points" role="list">
+      {%- for block in section.blocks -%}
+        <li class="intro__point" data-reveal style="--reveal-i: {{ forloop.index0 }}" {{ block.shopify_attributes }}>
+          <span class="intro__point-num">{{ forloop.index | prepend: '0' | slice: -2, 2 }}</span>
+          <h3 class="intro__point-title">{{ block.settings.title | escape }}</h3>
+          <p class="intro__point-text">{{ block.settings.text | escape }}</p>
+        </li>
+      {%- endfor -%}
+    </ul>
+  {%- endif -%}
+</section>
+
+{% stylesheet %}
+  .intro__grid {
+    display: grid;
+    gap: var(--sp-4);
+  }
+  .intro__main > * + * {
+    margin-top: var(--sp-4);
+  }
+  .intro__statement {
+    font-size: clamp(1.9rem, 4.6vw, 4.25rem);
+    line-height: 0.98;
+    text-wrap: balance;
+  }
+  .intro__text {
+    max-width: 56ch;
+    font-size: var(--fs-lead);
+    color: var(--c-soft);
+  }
+  .intro__points {
+    display: grid;
+    margin-top: var(--sp-6);
+    border-top: 1px solid var(--c-line-strong);
+    list-style: none;
+    padding: 0;
+  }
+  .intro__point {
+    display: grid;
+    grid-template-columns: 3rem 1fr;
+    gap: 0.35rem var(--sp-3);
+    padding-block: var(--sp-4);
+    border-bottom: 1px solid var(--c-line);
+  }
+  .intro__point-num {
+    grid-row: span 2;
+    font-family: var(--font-display);
+    font-size: 1.25rem;
+    color: var(--c-accent-text);
+  }
+  .intro__point-title {
+    font-size: 1.25rem;
+  }
+  .intro__point-text {
+    color: var(--c-muted);
+    max-width: 38ch;
+  }
+
+  @media (min-width: 768px) {
+    .intro__points {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .intro__point {
+      grid-template-columns: 1fr;
+      padding: var(--sp-4) var(--sp-4) var(--sp-5) 0;
+      border-bottom: 0;
+    }
+    .intro__point + .intro__point {
+      padding-left: var(--sp-4);
+      border-left: 1px solid var(--c-line);
+    }
+    .intro__point-num {
+      grid-row: auto;
+      font-size: 2.5rem;
+      margin-bottom: var(--sp-3);
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .intro__grid {
+      grid-template-columns: 3fr 9fr;
+      gap: var(--sp-5);
+    }
+    .intro__label {
+      padding-top: 0.6rem;
+    }
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "ODD — Introduction",
+  "settings": [
+    { "type": "text", "id": "number", "label": "Number", "default": "00" },
+    { "type": "text", "id": "eyebrow", "label": "Label", "default": "Manifesto" },
+    {
+      "type": "textarea",
+      "id": "statement",
+      "label": "Statement",
+      "info": "Wrap words in *asterisks* to highlight them.",
+      "default": "ODD is a department store for everyone who *never fit the aisle* — skaters, collectors, artists, gamers and the gloriously in-between."
+    },
+    {
+      "type": "richtext",
+      "id": "text",
+      "label": "Supporting text",
+      "default": "<p>We work with independent designers, small-batch toy makers and underground illustrators to stock things you won't find at the mall. Every drop is limited. Every piece has a story.</p>"
+    },
+    { "type": "text", "id": "link_label", "label": "Link label", "default": "Meet the makers" },
+    { "type": "url", "id": "link", "label": "Link" }
+  ],
+  "blocks": [
+    {
+      "type": "point",
+      "name": "Point",
+      "settings": [
+        { "type": "text", "id": "title", "label": "Title", "default": "Small batch" },
+        { "type": "textarea", "id": "text", "label": "Text", "default": "Limited runs from independent makers." }
+      ]
+    }
+  ],
+  "max_blocks": 3,
+  "presets": [
+    {
+      "name": "ODD — Introduction",
+      "category": "ODD",
+      "blocks": [
+        { "type": "point", "settings": { "title": "Small batch", "text": "Limited runs from independent makers. When it's gone, it's gone." } },
+        { "type": "point", "settings": { "title": "Artist first", "text": "Fair splits for every illustrator, sculptor and designer we stock." } },
+        { "type": "point", "settings": { "title": "All subcultures", "text": "Streetwear next to vinyl figures next to zines. That's the point." } }
+      ]
+    }
+  ]
+}
+{% endschema %}

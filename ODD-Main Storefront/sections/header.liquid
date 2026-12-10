@@ -1,0 +1,250 @@
+{% comment %}
+  ODD header: logo, main navigation, search, theme toggle, account and cart.
+  - Desktop (1024px+): full navigation row.
+  - Tablet/mobile: burger button opens a full-screen menu panel.
+  If no menu is chosen in the Theme Editor, it falls back to
+  Shop / Collections / New Arrivals so the store always has navigation.
+{% endcomment %}
+
+{%- liquid
+  assign menu_links = section.settings.menu.links
+  if section.settings.new_arrivals_collection != blank
+    assign new_url = section.settings.new_arrivals_collection.url
+  else
+    assign new_url = routes.collections_url | append: '/new-arrivals'
+  endif
+-%}
+
+{%- capture nav_items -%}
+  {%- if menu_links.size > 0 -%}
+    {%- for link in menu_links -%}
+      {{ link.url }}|{{ link.title | escape }}|{{ link.current }}~~
+    {%- endfor -%}
+  {%- else -%}
+    {%- assign is_all = false -%}
+    {%- if request.path == routes.all_products_collection_url -%}{%- assign is_all = true -%}{%- endif -%}
+    {%- assign is_cols = false -%}
+    {%- if request.path == routes.collections_url -%}{%- assign is_cols = true -%}{%- endif -%}
+    {%- assign is_new = false -%}
+    {%- if request.path == new_url -%}{%- assign is_new = true -%}{%- endif -%}
+    {{ routes.all_products_collection_url }}|Shop|{{ is_all }}~~{{ routes.collections_url }}|Collections|{{ is_cols }}~~{{ new_url }}|New Arrivals|{{ is_new }}~~
+  {%- endif -%}
+{%- endcapture -%}
+{%- assign nav = nav_items | split: '~~' -%}
+
+<header class="site-header full-width" data-header>
+  <div class="site-header__inner page-width">
+    <div class="site-header__left">
+      <button
+        type="button"
+        class="icon-btn site-header__burger"
+        aria-controls="MobileMenu"
+        aria-expanded="false"
+        data-menu-open
+      >
+        {% render 'icon', name: 'menu' %}
+        <span class="visually-hidden">Open menu</span>
+      </button>
+
+      <a href="{{ routes.root_url }}" class="logo" aria-label="{{ shop.name | escape }} — home">
+        {%- if section.settings.logo != blank -%}
+          {%- assign logo_style = '--logo-width: ' | append: section.settings.logo_width | append: 'px' -%}
+          {{
+            section.settings.logo
+            | image_url: width: 400
+            | image_tag: alt: shop.name, style: logo_style, loading: 'eager'
+          }}
+        {%- else -%}
+          <span class="logo__word" aria-hidden="true"><span>O</span><span>D</span><span>D</span></span>
+        {%- endif -%}
+        {%- if section.settings.tagline != blank -%}
+          <span class="logo__tag">{{ section.settings.tagline | newline_to_br }}</span>
+        {%- endif -%}
+      </a>
+    </div>
+
+    <nav class="site-nav" aria-label="Main">
+      <ul class="site-nav__list" role="list">
+        {%- for item in nav -%}
+          {%- assign parts = item | split: '|' -%}
+          {%- if parts.size >= 2 -%}
+            <li>
+              <a
+                class="site-nav__link"
+                href="{{ parts[0] }}"
+                {% if parts[2] == 'true' %}
+                  aria-current="page"
+                {% endif %}
+              >
+                <span class="site-nav__num" aria-hidden="true">{{ forloop.index | prepend: '0' | slice: -2, 2 }}</span>
+                {{- parts[1] -}}
+              </a>
+            </li>
+          {%- endif -%}
+        {%- endfor -%}
+      </ul>
+    </nav>
+
+    <div class="site-header__tools">
+      <button type="button" class="icon-btn" data-search-open aria-haspopup="dialog">
+        {% render 'icon', name: 'search' %}
+        <span class="visually-hidden">Search</span>
+      </button>
+
+      <button type="button" class="icon-btn theme-toggle" data-theme-toggle aria-pressed="false">
+        {% render 'icon', name: 'sun' %}
+        {% render 'icon', name: 'moon' %}
+        <span class="visually-hidden" data-theme-label>Switch to light mode</span>
+      </button>
+
+      {%- if shop.customer_accounts_enabled -%}
+        <a href="{{ routes.account_url }}" class="icon-btn site-header__account">
+          {% render 'icon', name: 'account' %}
+          <span class="visually-hidden">Account</span>
+        </a>
+      {%- endif -%}
+
+      <a href="{{ routes.cart_url }}" class="icon-btn cart-link">
+        {% render 'icon', name: 'cart' %}
+        <span class="cart-count" data-cart-count {% if cart.item_count == 0 %}hidden{% endif %}>
+          {{- cart.item_count -}}
+        </span>
+        <span class="visually-hidden">Cart, <span data-cart-count-text>{{ cart.item_count }}</span> items</span>
+      </a>
+    </div>
+  </div>
+</header>
+
+{% # Full-screen mobile menu %}
+<div class="mobile-menu" id="MobileMenu" data-mobile-menu aria-label="Menu" role="dialog" aria-modal="true">
+  <div class="mobile-menu__top">
+    <span class="logo__word" aria-hidden="true">ODD</span>
+    <button type="button" class="icon-btn" data-menu-close>
+      {% render 'icon', name: 'close' %}
+      <span class="visually-hidden">Close menu</span>
+    </button>
+  </div>
+
+  <nav aria-label="Mobile">
+    <ul class="mobile-menu__list" role="list">
+      {%- for item in nav -%}
+        {%- assign parts = item | split: '|' -%}
+        {%- if parts.size >= 2 -%}
+          <li>
+            <a class="mobile-menu__link" href="{{ parts[0] }}">
+              {{- parts[1] -}}
+              <small>{{ forloop.index | prepend: '0' | slice: -2, 2 }}</small>
+            </a>
+          </li>
+        {%- endif -%}
+      {%- endfor -%}
+    </ul>
+  </nav>
+
+  <div class="mobile-menu__footer">
+    <button type="button" class="theme-switch" data-theme-toggle aria-pressed="false">
+      <span class="theme-switch__track" aria-hidden="true"><span class="theme-switch__thumb"></span></span>
+      <span data-theme-label>Switch to light mode</span>
+    </button>
+    <div class="mobile-menu__utils">
+      {%- if shop.customer_accounts_enabled -%}
+        <a href="{{ routes.account_url }}">Account</a>
+      {%- endif -%}
+      <a href="{{ routes.cart_url }}">Cart (<span data-cart-count-text>{{ cart.item_count }}</span>)</a>
+      <a href="{{ routes.search_url }}">Search</a>
+    </div>
+  </div>
+</div>
+
+{% # Search overlay (uses Shopify's native /search page) %}
+<dialog class="search-modal" data-search-modal aria-label="Search the store">
+  <div class="search-modal__inner">
+    <form action="{{ routes.search_url }}" method="get" role="search" class="search-modal__form">
+      <label for="HeaderSearch" class="visually-hidden">Search</label>
+      <input
+        id="HeaderSearch"
+        class="search-modal__input"
+        type="search"
+        name="q"
+        placeholder="Search the department…"
+        autocomplete="off"
+      >
+      <input type="hidden" name="options[prefix]" value="last">
+      <button type="submit" class="icon-btn">
+        {% render 'icon', name: 'arrow' %}
+        <span class="visually-hidden">Submit search</span>
+      </button>
+      <button type="button" class="icon-btn" data-search-close>
+        {% render 'icon', name: 'close' %}
+        <span class="visually-hidden">Close search</span>
+      </button>
+    </form>
+    {%- if section.settings.search_hints != blank -%}
+      <div class="search-modal__hints">
+        <span class="eyebrow eyebrow--plain">Try</span>
+        {%- assign hints = section.settings.search_hints | split: ',' -%}
+        {%- for hint in hints -%}
+          {%- assign term = hint | strip -%}
+          <a class="sticker sticker--outline" href="{{ routes.search_url }}?q={{ term | url_encode }}">{{ term }}</a>
+        {%- endfor -%}
+      </div>
+    {%- endif -%}
+  </div>
+</dialog>
+
+{% stylesheet %}
+  .site-header__left {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "t:general.header",
+  "class": "odd-header-section",
+  "settings": [
+    {
+      "type": "image_picker",
+      "id": "logo",
+      "label": "Logo image",
+      "info": "Leave empty to use the ODD wordmark."
+    },
+    {
+      "type": "range",
+      "id": "logo_width",
+      "label": "Logo width",
+      "min": 50,
+      "max": 250,
+      "step": 5,
+      "unit": "px",
+      "default": 110
+    },
+    {
+      "type": "textarea",
+      "id": "tagline",
+      "label": "Tagline next to logo",
+      "default": "The Uncommon\nDepartment"
+    },
+    {
+      "type": "link_list",
+      "id": "menu",
+      "label": "t:labels.menu",
+      "info": "If empty, shows Shop, Collections and New Arrivals."
+    },
+    {
+      "type": "collection",
+      "id": "new_arrivals_collection",
+      "label": "New Arrivals collection (fallback menu)"
+    },
+    {
+      "type": "text",
+      "id": "search_hints",
+      "label": "Search suggestions",
+      "info": "Comma separated.",
+      "default": "Tees, Vinyl figures, Prints, Pins, Desk mats"
+    }
+  ]
+}
+{% endschema %}

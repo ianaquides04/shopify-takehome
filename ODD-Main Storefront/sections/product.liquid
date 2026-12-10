@@ -1,0 +1,501 @@
+{% comment %}
+  Product page.
+  - Gallery: swipeable on mobile (with "1 / 4" counter), large stacked
+    images with sticky details on desktop.
+  - Variant options are shown as buttons. assets/odd.js (initProduct)
+    finds the matching variant and updates the price, stock, image and
+    the hidden variant id that gets added to the cart.
+  - Uses Shopify's native product form + dynamic checkout buttons.
+
+  https://shopify.dev/docs/storefronts/themes/architecture/templates/product
+{% endcomment %}
+
+{%- liquid
+  assign current_variant = product.selected_or_first_available_variant
+  assign catalog_no = product.id | modulo: 10000 | prepend: '000' | slice: -4, 4
+  assign on_sale = false
+  if current_variant.compare_at_price > current_variant.price
+    assign on_sale = true
+  endif
+  assign product_form_id = 'ProductForm-' | append: section.id
+-%}
+
+<div class="pdp" data-product>
+  <script type="application/json" data-product-json>
+    {{ product | json }}
+  </script>
+
+  <nav class="crumbs pdp__crumbs" aria-label="Breadcrumb">
+    <a href="{{ routes.root_url }}">Home</a>
+    <span aria-hidden="true">/</span>
+    {%- if collection -%}
+      <a href="{{ collection.url }}">{{ collection.title | escape }}</a>
+    {%- else -%}
+      <a href="{{ routes.all_products_collection_url }}">Shop</a>
+    {%- endif -%}
+    <span aria-hidden="true">/</span>
+    <span aria-current="page">{{ product.title | escape }}</span>
+  </nav>
+
+  <div class="pdp__grid">
+    {%- comment -%} Gallery {%- endcomment -%}
+    <div class="pdp__gallery">
+      <ul class="pdp__track" data-gallery-track role="list" aria-label="Product images">
+        {%- if product.media.size > 0 -%}
+          {%- for media in product.media -%}
+            <li class="pdp__slide" data-media-id="{{ media.id }}">
+              {%- if forloop.first -%}{%- assign img_loading = 'eager' -%}{%- else -%}{%- assign img_loading = 'lazy' -%}{%- endif -%}
+              {{
+                media.preview_image
+                | image_url: width: 1600
+                | image_tag:
+                  widths: '400, 600, 800, 1000, 1200, 1600',
+                  sizes: '(min-width: 1024px) 55vw, 100vw',
+                  loading: img_loading
+              }}
+            </li>
+          {%- endfor -%}
+        {%- else -%}
+          <li class="pdp__slide">{{ 'product-1' | placeholder_svg_tag: 'placeholder' }}</li>
+        {%- endif -%}
+      </ul>
+
+      {%- if product.media.size > 1 -%}
+        <span class="pdp__counter" data-gallery-counter aria-hidden="true">1 / {{ product.media.size }}</span>
+        <div class="pdp__thumbs">
+          {%- for media in product.media -%}
+            <button
+              type="button"
+              class="pdp__thumb"
+              data-thumb="{{ media.id }}"
+              aria-current="{% if forloop.first %}true{% else %}false{% endif %}"
+              aria-label="Show image {{ forloop.index }}"
+            >
+              {{ media.preview_image | image_url: width: 160 | image_tag: loading: 'lazy', alt: '' }}
+            </button>
+          {%- endfor -%}
+        </div>
+      {%- endif -%}
+    </div>
+
+    {%- comment -%} Details {%- endcomment -%}
+    <div class="pdp__info">
+      <div class="pdp__sticky">
+        <p class="pdp__meta">
+          <span>{{ product.type | default: product.vendor | escape }}</span>
+          <span>No. {{ catalog_no }}</span>
+        </p>
+
+        <h1 class="pdp__title">{{ product.title | escape }}</h1>
+
+        <div class="pdp__price-row">
+          <div class="price pdp__price{% if on_sale %} price--sale{% endif %}">
+            <span class="price__current" data-price>{{ current_variant.price | money }}</span>
+            <s class="price__compare" data-compare {% unless on_sale %}hidden{% endunless %}>
+              {%- if on_sale %}{{ current_variant.compare_at_price | money }}{% endif -%}
+            </s>
+          </div>
+          <span class="sticker sticker--sale" data-sale-sticker {% unless on_sale %}hidden{% endunless %}>Sale</span>
+          {%- if product.tags contains 'limited' -%}
+            <span class="sticker sticker--outline">Limited</span>
+          {%- endif -%}
+        </div>
+
+        <p class="pdp__stock" data-stock>
+          {%- if current_variant.available -%}In stock — ships in 2–4 days{%- else -%}Out of stock{%- endif -%}
+        </p>
+
+        {%- unless product.has_only_default_variant -%}
+          <div class="pdp__options">
+            {%- for option in product.options_with_values -%}
+              {%- assign option_index = forloop.index0 -%}
+              <fieldset class="option" data-option-group>
+                <legend class="option__legend">
+                  {{ option.name | escape }}:
+                  <span data-option-value>{{ option.selected_value | escape }}</span>
+                </legend>
+                <div class="option__values">
+                  {%- for value in option.values -%}
+                    {%- assign input_id = 'Opt-' | append: section.id | append: '-' | append: option_index | append: '-' | append: forloop.index0 -%}
+                    <span class="swatch">
+                      <input
+                        type="radio"
+                        id="{{ input_id }}"
+                        name="option-{{ section.id }}-{{ option_index }}"
+                        value="{{ value | escape }}"
+                        {% if option.selected_value == value %}checked{% endif %}
+                      >
+                      <label for="{{ input_id }}">{{ value | escape }}</label>
+                    </span>
+                  {%- endfor -%}
+                </div>
+              </fieldset>
+            {%- endfor -%}
+          </div>
+        {%- endunless -%}
+
+        {%- form 'product', product, id: product_form_id, class: 'pdp__form', data-product-form: '', data-ajax-cart: '' -%}
+          <input type="hidden" name="id" value="{{ current_variant.id }}">
+
+          <div class="pdp__buy">
+            <div class="qty" data-qty>
+              <button type="button" class="qty__btn" data-qty-step="-1">
+                {% render 'icon', name: 'minus' %}<span class="visually-hidden">Decrease quantity</span>
+              </button>
+              <label for="Qty-{{ section.id }}" class="visually-hidden">Quantity</label>
+              <input class="qty__input" id="Qty-{{ section.id }}" type="number" name="quantity" value="1" min="1" inputmode="numeric">
+              <button type="button" class="qty__btn" data-qty-step="1">
+                {% render 'icon', name: 'plus' %}<span class="visually-hidden">Increase quantity</span>
+              </button>
+            </div>
+
+            <button type="submit" class="btn btn--accent pdp__add" data-add-button {% unless current_variant.available %}disabled{% endunless %}>
+              <span data-add-label>{% if current_variant.available %}Add to cart{% else %}Sold out{% endif %}</span>
+            </button>
+          </div>
+
+          {%- if section.settings.show_dynamic_checkout -%}
+            <div class="pdp__dynamic">{{ form | payment_button }}</div>
+          {%- endif -%}
+        {%- endform -%}
+
+        <div class="pdp__details">
+          <details class="acc" open>
+            <summary class="acc__summary">The story {% render 'icon', name: 'plus' %}</summary>
+            <div class="acc__body rte">
+              {{- product.description | default: '<p>No description yet — this one speaks for itself.</p>' -}}
+            </div>
+          </details>
+          {%- if section.settings.shipping_text != blank -%}
+            <details class="acc">
+              <summary class="acc__summary">Shipping &amp; returns {% render 'icon', name: 'plus' %}</summary>
+              <div class="acc__body rte">{{ section.settings.shipping_text }}</div>
+            </details>
+          {%- endif -%}
+          {%- if section.settings.care_text != blank -%}
+            <details class="acc">
+              <summary class="acc__summary">Care &amp; details {% render 'icon', name: 'plus' %}</summary>
+              <div class="acc__body rte">{{ section.settings.care_text }}</div>
+            </details>
+          {%- endif -%}
+        </div>
+
+        {%- if product.tags.size > 0 -%}
+          <ul class="pdp__tags" role="list" aria-label="Tags">
+            {%- for tag in product.tags limit: 6 -%}
+              <li class="sticker sticker--outline">#{{ tag | escape }}</li>
+            {%- endfor -%}
+          </ul>
+        {%- endif -%}
+      </div>
+    </div>
+  </div>
+</div>
+
+{% stylesheet %}
+  .pdp {
+    padding-bottom: var(--section-gap);
+  }
+  .pdp__crumbs {
+    padding-block: var(--sp-4);
+  }
+  .pdp__grid {
+    display: grid;
+    gap: var(--sp-5);
+  }
+
+  /* Gallery: horizontal swipe on mobile */
+  .pdp__gallery {
+    position: relative;
+    margin-inline: calc(var(--page-margin) * -1);
+  }
+  .pdp__track {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 100%;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    list-style: none;
+    padding: 0;
+    scrollbar-width: none;
+  }
+  .pdp__track::-webkit-scrollbar {
+    display: none;
+  }
+  .pdp__slide {
+    position: relative;
+    aspect-ratio: 4 / 5;
+    scroll-snap-align: start;
+    background: var(--c-surface);
+    border-block: 1px solid var(--c-line);
+  }
+  .pdp__slide img,
+  .pdp__slide svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .pdp__slide svg {
+    fill: var(--c-muted);
+    opacity: 0.6;
+  }
+  .pdp__counter {
+    position: absolute;
+    right: calc(var(--page-margin) + 0.25rem);
+    bottom: 0.75rem;
+    padding: 0.3rem 0.6rem;
+    background: var(--c-bg);
+    border: 1px solid var(--c-line-strong);
+    font-size: var(--fs-xs);
+    font-weight: 700;
+    letter-spacing: 0.12em;
+  }
+  .pdp__thumbs {
+    display: none;
+  }
+
+  /* Info column */
+  .pdp__sticky > * + * {
+    margin-top: var(--sp-4);
+  }
+  .pdp__meta {
+    display: flex;
+    justify-content: space-between;
+    font-size: var(--fs-xs);
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--c-muted);
+  }
+  .pdp__title {
+    font-size: clamp(2.2rem, 5vw, 4rem);
+    line-height: 0.92;
+    overflow-wrap: anywhere;
+  }
+  .pdp__price-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .pdp__price {
+    font-size: 1.5rem;
+  }
+  .pdp__price-row [hidden] {
+    display: none;
+  }
+  .pdp__stock {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: var(--fs-small);
+    color: var(--c-soft);
+  }
+  .pdp__stock::before {
+    content: '';
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 50%;
+    background: var(--c-accent);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--c-accent) 25%, transparent);
+  }
+
+  /* Variant buttons */
+  .pdp__options {
+    display: grid;
+    gap: var(--sp-4);
+  }
+  .option {
+    border: 0;
+    padding: 0;
+    margin: 0;
+  }
+  .option__legend {
+    margin-bottom: 0.75rem;
+    font-size: var(--fs-xs);
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--c-muted);
+  }
+  .option__legend span {
+    color: var(--c-text);
+  }
+  .option__values {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .swatch input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .swatch label {
+    display: inline-grid;
+    place-items: center;
+    min-width: 3.25rem;
+    min-height: 3rem;
+    padding: 0.5rem 1rem;
+    border: 1.5px solid var(--c-line-strong);
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease),
+      border-color var(--dur-fast) var(--ease);
+  }
+  .swatch label:hover {
+    border-color: var(--c-text);
+  }
+  .swatch input:checked + label {
+    background: var(--c-text);
+    color: var(--c-bg);
+    border-color: var(--c-text);
+  }
+  .swatch input:focus-visible + label {
+    outline: 2px solid var(--c-accent);
+    outline-offset: 2px;
+  }
+  .swatch.is-unavailable label {
+    color: var(--c-muted);
+    background-image: linear-gradient(to top right, transparent calc(50% - 1px), var(--c-muted) 50%, transparent calc(50% + 1px));
+  }
+  .swatch.is-unavailable input:checked + label {
+    background-color: var(--c-surface-2);
+    color: var(--c-muted);
+  }
+
+  /* Buy row */
+  .pdp__buy {
+    display: flex;
+    gap: 0.75rem;
+  }
+  .pdp__buy .qty {
+    height: auto;
+  }
+  .pdp__add {
+    flex: 1;
+    min-height: 3.5rem;
+    font-size: var(--fs-body);
+  }
+  .pdp__dynamic {
+    margin-top: 0.75rem;
+  }
+  .pdp__dynamic .shopify-payment-button__button {
+    min-height: 3.25rem;
+    border-radius: 0;
+  }
+
+  .pdp__tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    list-style: none;
+    padding: 0;
+  }
+
+  @media (min-width: 768px) {
+    .pdp__gallery {
+      margin-inline: 0;
+    }
+    .pdp__slide {
+      border: 1px solid var(--c-line);
+    }
+    .pdp__counter {
+      right: 0.75rem;
+    }
+  }
+
+  /* Desktop: stacked images + sticky details */
+  @media (min-width: 1024px) {
+    .pdp__grid {
+      grid-template-columns: 5rem minmax(0, 7fr) minmax(0, 5fr);
+      gap: var(--sp-4) var(--sp-5);
+      align-items: start;
+    }
+    .pdp__gallery {
+      display: contents;
+    }
+    .pdp__thumbs {
+      grid-column: 1;
+      grid-row: 1;
+      position: sticky;
+      top: calc(var(--header-height) + 1.5rem);
+      display: grid;
+      gap: 0.5rem;
+    }
+    .pdp__thumb {
+      padding: 0;
+      border: 1.5px solid var(--c-line);
+      background: var(--c-surface);
+      cursor: pointer;
+      aspect-ratio: 4 / 5;
+      overflow: hidden;
+    }
+    .pdp__thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .pdp__thumb[aria-current='true'],
+    .pdp__thumb:hover {
+      border-color: var(--c-accent);
+    }
+    .pdp__track {
+      grid-column: 2;
+      grid-row: 1;
+      grid-auto-flow: row;
+      grid-auto-columns: auto;
+      gap: var(--sp-3);
+      overflow: visible;
+      scroll-snap-type: none;
+    }
+    .pdp__counter {
+      display: none;
+    }
+    .pdp__info {
+      grid-column: 3;
+      grid-row: 1;
+      align-self: stretch;
+    }
+    .pdp__sticky {
+      position: sticky;
+      top: calc(var(--header-height) + 1.5rem);
+    }
+    /* With one image there are no thumbnails: let the image use their space */
+    .pdp__grid:not(:has(.pdp__thumbs)) .pdp__track {
+      grid-column: 1 / 3;
+    }
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "t:general.product",
+  "settings": [
+    {
+      "type": "checkbox",
+      "id": "show_dynamic_checkout",
+      "label": "Show dynamic checkout buttons",
+      "info": "Shop Pay, Apple Pay, etc. — configured in Shopify payments settings.",
+      "default": true
+    },
+    {
+      "type": "richtext",
+      "id": "shipping_text",
+      "label": "Shipping & returns text",
+      "default": "<p>Ships in 2–4 business days. Free shipping over $75. Unworn items can be returned within 30 days.</p>"
+    },
+    {
+      "type": "richtext",
+      "id": "care_text",
+      "label": "Care & details text",
+      "default": "<p>Small-batch goods can vary slightly from photos. That's part of the charm.</p>"
+    }
+  ],
+  "disabled_on": {
+    "groups": ["header", "footer"]
+  }
+}
+{% endschema %}

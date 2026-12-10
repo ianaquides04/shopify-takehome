@@ -1,0 +1,151 @@
+{% doc %}
+  ODD "specimen tag" product card. Used on the homepage, collection and search pages.
+
+  All product information comes from the Shopify `product` object.
+  When `product` is blank (e.g. no collection chosen yet in the Theme Editor),
+  a placeholder card is rendered so the layout can still be previewed.
+
+  @param {product} [product] - The product to render
+  @param {number} [index] - Position in the list, used to stagger the reveal animation
+  @param {boolean} [quick_add] - Show the "Quick add" button on hover (default true)
+  @param {string} [sizes] - The `sizes` attribute for the image (responsive images)
+  @param {boolean} [eager] - Load the image immediately (for cards visible on first paint)
+
+  @example
+  {% render 'product-card', product: product, index: forloop.index0 %}
+{% enddoc %}
+
+{%- liquid
+  assign i = index | default: 0
+  assign img_sizes = sizes | default: '(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw'
+  if eager
+    assign loading = 'eager'
+  else
+    assign loading = 'lazy'
+  endif
+-%}
+
+{%- if product != blank -%}
+  {%- liquid
+    assign catalog_no = product.id | modulo: 10000 | prepend: '000' | slice: -4, 4
+    assign on_sale = false
+    if product.compare_at_price > product.price
+      assign on_sale = true
+    endif
+
+    assign now_s = 'now' | date: '%s' | plus: 0
+    assign created_s = product.created_at | date: '%s' | plus: 0
+    assign age = now_s | minus: created_s
+    assign is_new = false
+    if age < 2592000 or product.tags contains 'new'
+      assign is_new = true
+    endif
+
+    assign img_alt = product.featured_media.alt | default: product.title | escape
+
+    assign show_quick = true
+    if quick_add == false
+      assign show_quick = false
+    endif
+  -%}
+  <article class="card" data-reveal style="--reveal-i: {{ i | modulo: 4 }}">
+    <div class="card__visual">
+    <a href="{{ product.url }}" class="card__media" tabindex="-1" aria-hidden="true">
+      {%- if product.featured_media -%}
+        {{
+          product.featured_media
+          | image_url: width: 900
+          | image_tag:
+            widths: '300, 450, 600, 750, 900',
+            sizes: img_sizes,
+            loading: loading,
+            alt: img_alt,
+            class: 'card__img'
+        }}
+        {%- if product.media.size > 1 and product.media[1].media_type == 'image' -%}
+          {{
+            product.media[1]
+            | image_url: width: 900
+            | image_tag:
+              widths: '300, 450, 600, 750, 900',
+              sizes: img_sizes,
+              loading: 'lazy',
+              alt: '',
+              class: 'card__img card__img--hover'
+          }}
+        {%- endif -%}
+      {%- else -%}
+        {{ 'product-1' | placeholder_svg_tag: 'placeholder' }}
+      {%- endif -%}
+    </a>
+
+    <div class="card__stickers">
+      {%- if product.available == false -%}
+        <span class="sticker sticker--dark">Sold out</span>
+      {%- elsif on_sale -%}
+        <span class="sticker sticker--sale">Sale</span>
+      {%- endif -%}
+      {%- if is_new and product.available -%}
+        <span class="sticker">New</span>
+      {%- endif -%}
+      {%- if product.tags contains 'limited' -%}
+        <span class="sticker sticker--outline">Limited</span>
+      {%- endif -%}
+    </div>
+
+    <span class="card__catalog" aria-hidden="true">No. {{ catalog_no }}</span>
+
+    {%- if show_quick and product.available -%}
+      <div class="card__quick">
+        {%- if product.has_only_default_variant -%}
+          {%- form 'product', product, data-ajax-cart: '' -%}
+            <input type="hidden" name="id" value="{{ product.selected_or_first_available_variant.id }}">
+            <input type="hidden" name="quantity" value="1">
+            <button type="submit" class="btn btn--accent">
+              Quick add <span class="visually-hidden">{{ product.title | escape }}</span>
+            </button>
+          {%- endform -%}
+        {%- else -%}
+          <a href="{{ product.url }}" class="btn btn--accent" tabindex="-1">Choose options</a>
+        {%- endif -%}
+      </div>
+    {%- endif -%}
+    </div>
+
+    <div class="card__info">
+      <p class="card__meta">
+        {{- product.type | default: product.vendor | escape -}}
+      </p>
+      <h3 class="card__title">
+        <a href="{{ product.url }}">{{ product.title | escape }}</a>
+      </h3>
+      <div class="price{% if on_sale %} price--sale{% endif %}">
+        {%- if product.price_varies -%}
+          <span class="price__current">From {{ product.price_min | money }}</span>
+        {%- else -%}
+          <span class="price__current">{{ product.price | money }}</span>
+        {%- endif -%}
+        {%- if on_sale -%}
+          <span class="visually-hidden">Regular price</span>
+          <s class="price__compare">{{ product.compare_at_price | money }}</s>
+        {%- endif -%}
+      </div>
+    </div>
+  </article>
+{%- else -%}
+  {%- assign placeholder_n = i | modulo: 6 | plus: 1 -%}
+  <article class="card card--placeholder" data-reveal style="--reveal-i: {{ i | modulo: 4 }}">
+    <div class="card__visual">
+      <div class="card__media">
+        {%- assign ph = 'product-' | append: placeholder_n -%}
+        {{ ph | placeholder_svg_tag: 'placeholder' }}
+      </div>
+      <span class="card__catalog" aria-hidden="true">No. 000{{ i | plus: 1 }}</span>
+    </div>
+    <div class="card__info">
+      <p class="card__meta">Oddity</p>
+      <h3 class="card__title">Your product name</h3>
+      <div class="price"><span class="price__current">{{ 4200 | money }}</span></div>
+    </div>
+  </article>
+{%- endif -%}

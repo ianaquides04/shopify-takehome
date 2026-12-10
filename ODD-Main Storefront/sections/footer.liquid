@@ -1,0 +1,163 @@
+{% comment %}
+  ODD footer: brand intro + socials, two link columns, customer support
+  and contact details, giant outlined wordmark, copyright and payment icons.
+{% endcomment %}
+
+{%- liquid
+  assign socials = 'instagram,tiktok,x,youtube,discord' | split: ','
+-%}
+
+<footer class="site-footer full-width">
+  <div class="page-width">
+    <div class="site-footer__grid">
+      <div class="site-footer__brand">
+        <p class="eyebrow"><span class="eyebrow__num">∞</span> {{ shop.name | escape }}</p>
+        {%- if section.settings.brand_text != blank -%}
+          <p>{{ section.settings.brand_text }}</p>
+        {%- endif -%}
+
+        <ul class="socials" role="list">
+          {%- for name in socials -%}
+            {%- assign key = 'social_' | append: name -%}
+            {%- assign url = settings[key] -%}
+            {%- if url != blank -%}
+              <li>
+                <a class="icon-btn" href="{{ url }}" target="_blank" rel="noopener">
+                  {% render 'icon', name: name %}
+                  <span class="visually-hidden">{{ name | capitalize }} (opens in a new tab)</span>
+                </a>
+              </li>
+            {%- endif -%}
+          {%- endfor -%}
+        </ul>
+      </div>
+
+      <nav aria-labelledby="FooterShopHeading">
+        <h2 class="site-footer__heading" id="FooterShopHeading">{{ section.settings.menu_heading | escape }}</h2>
+        <ul class="site-footer__list" role="list">
+          {%- if section.settings.menu.links.size > 0 -%}
+            {%- for link in section.settings.menu.links -%}
+              <li>{{ link.title | escape | link_to: link.url }}</li>
+            {%- endfor -%}
+          {%- else -%}
+            <li><a href="{{ routes.all_products_collection_url }}">Shop all</a></li>
+            <li><a href="{{ routes.collections_url }}">Collections</a></li>
+            <li><a href="{{ routes.search_url }}">Search</a></li>
+          {%- endif -%}
+        </ul>
+      </nav>
+
+      <nav aria-labelledby="FooterHelpHeading">
+        <h2 class="site-footer__heading" id="FooterHelpHeading">{{ section.settings.support_heading | escape }}</h2>
+        <ul class="site-footer__list" role="list">
+          {%- if section.settings.support_menu.links.size > 0 -%}
+            {%- for link in section.settings.support_menu.links -%}
+              <li>{{ link.title | escape | link_to: link.url }}</li>
+            {%- endfor -%}
+          {%- else -%}
+            {%- if shop.shipping_policy -%}
+              <li><a href="{{ shop.shipping_policy.url }}">Shipping</a></li>
+            {%- endif -%}
+            {%- if shop.refund_policy -%}
+              <li><a href="{{ shop.refund_policy.url }}">Returns &amp; refunds</a></li>
+            {%- endif -%}
+            {%- if shop.privacy_policy -%}
+              <li><a href="{{ shop.privacy_policy.url }}">Privacy</a></li>
+            {%- endif -%}
+            {%- if shop.terms_of_service -%}
+              <li><a href="{{ shop.terms_of_service.url }}">Terms</a></li>
+            {%- endif -%}
+            {%- if shop.customer_accounts_enabled -%}
+              <li><a href="{{ routes.account_url }}">My account</a></li>
+            {%- endif -%}
+          {%- endif -%}
+        </ul>
+      </nav>
+
+      <div>
+        <h2 class="site-footer__heading">{{ section.settings.contact_heading | escape }}</h2>
+        <ul class="site-footer__list" role="list">
+          {%- if section.settings.email != blank -%}
+            <li><a href="mailto:{{ section.settings.email }}">{{ section.settings.email | escape }}</a></li>
+          {%- endif -%}
+          {%- if section.settings.phone != blank -%}
+            <li><a href="tel:{{ section.settings.phone | remove: ' ' }}">{{ section.settings.phone | escape }}</a></li>
+          {%- endif -%}
+          {%- if section.settings.address != blank -%}
+            <li>{{ section.settings.address | escape | newline_to_br }}</li>
+          {%- endif -%}
+          {%- if section.settings.hours != blank -%}
+            <li class="site-footer__hours">{{ section.settings.hours | escape }}</li>
+          {%- endif -%}
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="site-footer__giant" aria-hidden="true">{{ section.settings.giant_text | escape }}</div>
+
+  <div class="page-width">
+    <div class="site-footer__bottom">
+      <p>
+        &copy; {{ 'now' | date: '%Y' }}
+        {{ shop.name | link_to: routes.root_url }} — The Uncommon Department. All rights reserved.
+      </p>
+
+      {%- if section.settings.show_payment_icons and shop.enabled_payment_types.size > 0 -%}
+        <ul class="site-footer__payments" role="list" aria-label="Payment methods">
+          {%- for type in shop.enabled_payment_types -%}
+            <li>{{ type | payment_type_svg_tag }}</li>
+          {%- endfor -%}
+        </ul>
+      {%- endif -%}
+    </div>
+  </div>
+</footer>
+
+{% stylesheet %}
+  .site-footer__hours {
+    color: var(--c-muted);
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "t:general.footer",
+  "settings": [
+    {
+      "type": "textarea",
+      "id": "brand_text",
+      "label": "Brand introduction",
+      "default": "ODD is a department store for the uncommon — streetwear, collectibles, underground art and gaming gear for people who never fit the aisle."
+    },
+    { "type": "header", "content": "Navigation" },
+    { "type": "text", "id": "menu_heading", "label": "Shop column heading", "default": "Shop" },
+    {
+      "type": "link_list",
+      "id": "menu",
+      "label": "t:labels.menu"
+    },
+    { "type": "text", "id": "support_heading", "label": "Support column heading", "default": "Support" },
+    {
+      "type": "link_list",
+      "id": "support_menu",
+      "label": "Support menu",
+      "info": "If empty, shows your store policies."
+    },
+    { "type": "header", "content": "Contact" },
+    { "type": "text", "id": "contact_heading", "label": "Contact column heading", "default": "Contact" },
+    { "type": "text", "id": "email", "label": "Email", "default": "hello@odd.store" },
+    { "type": "text", "id": "phone", "label": "Phone" },
+    { "type": "textarea", "id": "address", "label": "Address" },
+    { "type": "text", "id": "hours", "label": "Support hours", "default": "Mon–Fri, 10:00–18:00" },
+    { "type": "header", "content": "Bottom" },
+    { "type": "text", "id": "giant_text", "label": "Giant wordmark", "default": "ODD" },
+    {
+      "type": "checkbox",
+      "id": "show_payment_icons",
+      "label": "t:labels.show_payment_icons",
+      "default": true
+    }
+  ]
+}
+{% endschema %}

@@ -1,0 +1,417 @@
+{% comment %}
+  02 — Hero.
+  Giant stacked headline with a "marker" highlight on one word, short
+  description, two buttons and an artwork frame with stickers.
+  - Desktop: headline overlaps the artwork (editorial magazine feel).
+  - Mobile: stacked composition — headline, artwork, then text and
+    full-width buttons.
+  If no image is uploaded, a built-in ODD graphic is shown instead.
+{% endcomment %}
+
+{%- liquid
+  assign heading_html = section.settings.heading | escape | newline_to_br
+  if section.settings.highlight != blank
+    assign hl = section.settings.highlight | escape
+    assign hl_html = '<span class="mark">' | append: hl | append: '</span>'
+    assign heading_html = heading_html | replace_first: hl, hl_html
+  endif
+  assign directory = section.settings.directory | split: ','
+-%}
+
+<section class="hero full-width" aria-labelledby="HeroTitle-{{ section.id }}">
+  <div class="page-width hero__grid">
+    <div class="hero__head">
+      {%- if section.settings.eyebrow != blank -%}
+        <p class="eyebrow">
+          <span class="eyebrow__num">{{ section.settings.issue | escape }}</span>
+          {{ section.settings.eyebrow | escape }}
+        </p>
+      {%- endif -%}
+      <h1 class="hero__title" id="HeroTitle-{{ section.id }}">{{ heading_html }}</h1>
+    </div>
+
+    <div class="hero__visual" data-tilt>
+      <div class="hero__frame">
+        {%- if section.settings.image != blank -%}
+          {{
+            section.settings.image
+            | image_url: width: 1400
+            | image_tag:
+              widths: '500, 700, 900, 1100, 1400',
+              sizes: '(min-width: 1024px) 42vw, 100vw',
+              loading: 'eager',
+              fetchpriority: 'high',
+              class: 'hero__img'
+          }}
+        {%- else -%}
+          {% # Built-in graphic used until a hero image is uploaded %}
+          <div class="hero__art" aria-hidden="true">
+            <svg class="hero__art-svg" viewBox="0 0 400 500" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <pattern id="HeroDots-{{ section.id }}" width="10" height="10" patternUnits="userSpaceOnUse">
+                  <circle cx="5" cy="5" r="1.6" class="hero__art-dot"/>
+                </pattern>
+              </defs>
+              <rect width="400" height="500" class="hero__art-bg"/>
+              <rect width="400" height="500" fill="url(#HeroDots-{{ section.id }})"/>
+              <circle cx="232" cy="210" r="132" class="hero__art-sun"/>
+              <g class="hero__art-type">
+                <text x="18" y="300" textLength="364" lengthAdjust="spacingAndGlyphs">ODD</text>
+              </g>
+              <g class="hero__art-lines">
+                <path d="M0 360h400M0 380h400M0 400h400"/>
+              </g>
+              <g class="hero__art-eye">
+                <ellipse cx="232" cy="200" rx="54" ry="30"/>
+                <circle cx="232" cy="200" r="15"/>
+              </g>
+              <text x="18" y="470" class="hero__art-small">FIG. 01 — SPECIMEN OF THE UNCOMMON</text>
+            </svg>
+          </div>
+        {%- endif -%}
+
+        {%- if section.settings.sticker != blank -%}
+          <span class="sticker sticker--tilt hero__sticker">
+            {%- render 'icon', name: 'bolt' -%}
+            {{ section.settings.sticker | escape }}
+          </span>
+        {%- endif -%}
+        {%- if section.settings.caption != blank -%}
+          <span class="hero__caption">{{ section.settings.caption | escape }}</span>
+        {%- endif -%}
+      </div>
+
+      {% # Rotating circular badge %}
+      <div class="hero__badge" aria-hidden="true">
+        <svg viewBox="0 0 120 120">
+          <defs>
+            <path id="HeroBadgePath-{{ section.id }}" d="M60 60m-46 0a46 46 0 1 1 92 0a46 46 0 1 1-92 0"/>
+          </defs>
+          <text>
+            <textPath href="#HeroBadgePath-{{ section.id }}">
+              {{- section.settings.badge_text | escape -}}
+            </textPath>
+          </text>
+        </svg>
+        <span class="hero__badge-core">✺</span>
+      </div>
+    </div>
+
+    <div class="hero__body">
+      {%- if section.settings.text != blank -%}
+        <div class="hero__desc">{{ section.settings.text }}</div>
+      {%- endif -%}
+      <div class="hero__ctas">
+        {%- if section.settings.cta_label != blank -%}
+          <a class="btn btn--accent" href="{{ section.settings.cta_link | default: routes.all_products_collection_url }}">
+            {{- section.settings.cta_label | escape -}}
+            {% render 'icon', name: 'arrow' %}
+          </a>
+        {%- endif -%}
+        {%- if section.settings.cta2_label != blank -%}
+          <a class="btn btn--ghost" href="{{ section.settings.cta2_link | default: routes.collections_url }}">
+            {{- section.settings.cta2_label | escape -}}
+          </a>
+        {%- endif -%}
+      </div>
+    </div>
+  </div>
+
+  {%- if directory.size > 0 and section.settings.directory != blank -%}
+    <div class="hero__directory">
+      <ol class="page-width hero__dir-list" role="list" aria-label="Departments">
+        {%- for dept in directory -%}
+          <li>
+            <span class="hero__dir-num">{{ forloop.index | prepend: '0' | slice: -2, 2 }}</span>
+            {{ dept | strip | escape }}
+          </li>
+        {%- endfor -%}
+      </ol>
+    </div>
+  {%- endif -%}
+</section>
+
+{% stylesheet %}
+  .hero {
+    position: relative;
+    padding-top: clamp(2rem, 6vw, 5rem);
+    overflow: hidden;
+  }
+  .hero__grid {
+    display: grid;
+    gap: var(--sp-4);
+  }
+  .hero__head > * + * {
+    margin-top: var(--sp-4);
+  }
+  .hero__title {
+    position: relative;
+    z-index: 2;
+    font-size: clamp(3.1rem, 13.5vw, 8.75rem);
+    line-height: 0.86;
+    letter-spacing: -0.035em;
+  }
+  .hero__visual {
+    --tilt-x: 0deg;
+    --tilt-y: 0deg;
+    position: relative;
+    perspective: 1000px;
+  }
+  .hero__frame {
+    position: relative;
+    aspect-ratio: 4 / 5;
+    border: 1.5px solid var(--c-text);
+    background: var(--c-surface);
+    box-shadow: 10px 10px 0 0 var(--c-shadow);
+    transform: rotateX(var(--tilt-x)) rotateY(var(--tilt-y));
+    transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+  }
+  .hero__img,
+  .hero__art,
+  .hero__art-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .hero__art-bg { fill: var(--c-surface); }
+  .hero__art-dot { fill: var(--halftone); }
+  .hero__art-sun { fill: var(--c-accent); }
+  .hero__art-type text {
+    font-family: var(--font-display);
+    font-size: 196px;
+    fill: none;
+    stroke: var(--c-text);
+    stroke-width: 2;
+  }
+  .hero__art-lines path {
+    stroke: var(--c-text);
+    stroke-width: 2;
+  }
+  .hero__art-eye ellipse {
+    fill: var(--c-bg);
+    stroke: var(--c-text);
+    stroke-width: 3;
+  }
+  .hero__art-eye circle {
+    fill: var(--c-text);
+    animation: hero-look 6s var(--ease) infinite;
+    transform-origin: 232px 200px;
+  }
+  .hero__art-small {
+    font-family: var(--font-body);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    fill: var(--c-muted);
+  }
+  @keyframes hero-look {
+    0%, 40%, 100% { transform: translateX(0); }
+    50%, 60% { transform: translateX(-22px); }
+    70%, 85% { transform: translateX(20px); }
+  }
+  .hero__sticker {
+    position: absolute;
+    top: 1rem;
+    left: -0.75rem;
+    z-index: 3;
+    font-size: var(--fs-xs);
+    padding: 0.5rem 0.75rem;
+  }
+  .hero__sticker svg {
+    width: 0.9rem;
+    height: 0.9rem;
+    fill: currentColor;
+    stroke: none;
+  }
+  .hero__caption {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    z-index: 3;
+    padding: 0.45rem 0.7rem;
+    background: var(--c-text);
+    color: var(--c-bg);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+  .hero__badge {
+    position: absolute;
+    right: -0.5rem;
+    top: -2.5rem;
+    z-index: 4;
+    width: 7.5rem;
+    aspect-ratio: 1;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--c-bg);
+    border: 1.5px solid var(--c-text);
+  }
+  .hero__badge svg {
+    position: absolute;
+    inset: 0;
+    animation: odd-rotate 18s linear infinite;
+  }
+  .hero__badge text {
+    font-family: var(--font-body);
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 2.2px;
+    fill: var(--c-text);
+    text-transform: uppercase;
+  }
+  .hero__badge-core {
+    font-size: 1.6rem;
+    color: var(--c-accent-text);
+  }
+  .hero__body > * + * {
+    margin-top: var(--sp-4);
+  }
+  .hero__desc {
+    max-width: 40ch;
+    font-size: var(--fs-lead);
+    color: var(--c-soft);
+  }
+  .hero__ctas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-3);
+  }
+  .hero__directory {
+    margin-top: var(--sp-6);
+    border-block: 1px solid var(--c-line);
+  }
+  .hero__dir-list {
+    display: flex;
+    gap: var(--sp-5);
+    overflow-x: auto;
+    padding-block: var(--sp-3);
+    list-style: none;
+    scrollbar-width: none;
+  }
+  .hero__dir-list::-webkit-scrollbar { display: none; }
+  .hero__dir-list li {
+    flex-shrink: 0;
+    font-size: var(--fs-small);
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+  .hero__dir-num {
+    margin-right: 0.4rem;
+    color: var(--c-accent-text);
+  }
+
+  /* Mobile: buttons fill the width for easy tapping */
+  @media (max-width: 767px) {
+    .hero__ctas .btn {
+      flex: 1 1 100%;
+    }
+    .hero__visual {
+      margin-inline: 0.5rem 1rem;
+      margin-top: var(--sp-3);
+    }
+    .hero__badge {
+      width: 6rem;
+      top: -2rem;
+    }
+  }
+
+  /* Tablet: headline full width, art + copy side by side */
+  @media (min-width: 768px) {
+    .hero__grid {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      column-gap: var(--sp-4);
+      row-gap: var(--sp-5);
+    }
+    .hero__head { grid-column: 1 / -1; }
+    .hero__visual { grid-column: 7 / -1; grid-row: 2; }
+    .hero__body { grid-column: 1 / 7; grid-row: 2; align-self: end; }
+  }
+
+  /* Desktop: headline overlaps the artwork */
+  @media (min-width: 1024px) {
+    .hero__head {
+      grid-column: 1 / 10;
+      grid-row: 1;
+      align-self: start;
+      padding-top: var(--sp-4);
+    }
+    .hero__visual {
+      grid-column: 8 / -1;
+      grid-row: 1 / span 2;
+    }
+    .hero__body {
+      grid-column: 1 / 7;
+      grid-row: 2;
+    }
+    .hero__frame {
+      max-height: 78vh;
+      margin-left: auto;
+    }
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "ODD — Hero",
+  "class": "odd-hero-section",
+  "settings": [
+    { "type": "text", "id": "issue", "label": "Issue number", "default": "Vol. 07" },
+    { "type": "text", "id": "eyebrow", "label": "Small label", "default": "The Uncommon Department" },
+    {
+      "type": "textarea",
+      "id": "heading",
+      "label": "Headline",
+      "info": "Each new line becomes a new line on the page.",
+      "default": "Made for\nthe odd\nones out."
+    },
+    {
+      "type": "text",
+      "id": "highlight",
+      "label": "Highlighted word",
+      "info": "Must match a word in the headline exactly.",
+      "default": "odd"
+    },
+    {
+      "type": "richtext",
+      "id": "text",
+      "label": "Description",
+      "default": "<p>Streetwear, collectibles, underground art and gaming gear — one department for every subculture that never fit the aisle.</p>"
+    },
+    { "type": "header", "content": "Buttons" },
+    { "type": "text", "id": "cta_label", "label": "Primary button label", "default": "Shop the drop" },
+    { "type": "url", "id": "cta_link", "label": "Primary button link" },
+    { "type": "text", "id": "cta2_label", "label": "Secondary button label", "default": "Browse departments" },
+    { "type": "url", "id": "cta2_link", "label": "Secondary button link" },
+    { "type": "header", "content": "Artwork" },
+    {
+      "type": "image_picker",
+      "id": "image",
+      "label": "Image",
+      "info": "Portrait 4:5 works best (e.g. 1200 × 1500 px)."
+    },
+    { "type": "text", "id": "sticker", "label": "Sticker text", "default": "New drop" },
+    { "type": "text", "id": "caption", "label": "Caption", "default": "Drop 07 — Glitch Garden" },
+    {
+      "type": "text",
+      "id": "badge_text",
+      "label": "Rotating badge text",
+      "default": "The uncommon department ✺ Est. 2026 ✺ "
+    },
+    { "type": "header", "content": "Directory strip" },
+    {
+      "type": "text",
+      "id": "directory",
+      "label": "Departments",
+      "info": "Comma separated. Leave empty to hide.",
+      "default": "Apparel, Collectibles, Art & Prints, Accessories, Gaming & Lifestyle Gear, Merch"
+    }
+  ],
+  "presets": [{ "name": "ODD — Hero", "category": "ODD" }]
+}
+{% endschema %}

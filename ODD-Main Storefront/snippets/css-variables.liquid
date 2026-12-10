@@ -1,0 +1,130 @@
+{% doc %}
+  ODD design tokens.
+
+  Both themes share the SAME variable names. Only the values change,
+  depending on the `data-theme` attribute on <html> ("dark" or "light").
+  Components never use hex codes directly — they use these variables —
+  so switching theme is just one attribute change.
+{% enddoc %}
+{% style %}
+  @font-face {
+    font-family: 'Archivo Black';
+    src: url('{{ 'archivo-black-latin-400-normal.woff2' | asset_url }}') format('woff2');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: 'Space Grotesk';
+    src: url('{{ 'space-grotesk-latin-400-normal.woff2' | asset_url }}') format('woff2');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: 'Space Grotesk';
+    src: url('{{ 'space-grotesk-latin-500-normal.woff2' | asset_url }}') format('woff2');
+    font-weight: 500;
+    font-style: normal;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: 'Space Grotesk';
+    src: url('{{ 'space-grotesk-latin-700-normal.woff2' | asset_url }}') format('woff2');
+    font-weight: 700;
+    font-style: normal;
+    font-display: swap;
+  }
+
+  :root {
+    /* Typography */
+    --font-display: 'Archivo Black', 'Arial Black', Impact, sans-serif;
+    --font-body: 'Space Grotesk', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --font-primary--family: var(--font-body);
+
+    /* Fluid type scale: clamp(min, preferred, max) grows smoothly with the screen */
+    --fs-mega: clamp(3.4rem, 13vw, 12.5rem);
+    --fs-hero: clamp(3rem, 9.5vw, 9rem);
+    --fs-h1: clamp(2.4rem, 6vw, 5.5rem);
+    --fs-h2: clamp(2rem, 4.4vw, 4rem);
+    --fs-h3: clamp(1.25rem, 2vw, 1.75rem);
+    --fs-lead: clamp(1.125rem, 1.6vw, 1.375rem);
+    --fs-body: 1rem;
+    --fs-small: 0.875rem;
+    --fs-xs: 0.75rem;
+
+    /* Spacing scale */
+    --sp-1: 0.25rem;
+    --sp-2: 0.5rem;
+    --sp-3: 1rem;
+    --sp-4: 1.5rem;
+    --sp-5: 2.5rem;
+    --sp-6: 4rem;
+    --sp-7: 6.5rem;
+    --section-gap: clamp(4rem, 9vw, 8rem);
+
+    /* Layout */
+    --page-width: {{ settings.max_page_width }};
+    --page-margin: {{ settings.min_page_margin }}px;
+    --header-height: 4.5rem;
+    --style-border-radius-inputs: {{ settings.input_corner_radius }}px;
+    --radius: 0px;
+
+    /* Motion */
+    --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+    --dur-fast: 160ms;
+    --dur: 320ms;
+    --dur-slow: 700ms;
+  }
+
+  /* DARK — "after hours" (default) */
+  :root,
+  [data-theme='dark'] {
+    color-scheme: dark;
+    --c-bg: #101010;
+    --c-surface: #1c1c1c;
+    --c-surface-2: #262626;
+    --c-text: #f2f0eb;
+    --c-muted: #929292;
+    --c-soft: #d8d8d8;
+    --c-line: rgba(216, 216, 216, 0.16);
+    --c-line-strong: rgba(242, 240, 235, 0.55);
+    --c-accent: #c5f542;
+    --c-accent-text: #c5f542;
+    --c-on-accent: #101010;
+    --c-shadow: #c5f542;
+    --c-overlay: rgba(16, 16, 16, 0.72);
+    --c-sale: #ff5c39;
+    --grain-opacity: {% if settings.show_grain %}0.07{% else %}0{% endif %};
+    --halftone: rgba(197, 245, 66, 0.22);
+
+    /* Kept for Skeleton theme files that still reference these */
+    --color-background: var(--c-bg);
+    --color-foreground: var(--c-text);
+  }
+
+  /* LIGHT — "the printed zine" */
+  [data-theme='light'] {
+    color-scheme: light;
+    --c-bg: #f7f6f2;
+    --c-surface: #ffffff;
+    --c-surface-2: #efeee8;
+    --c-text: #101010;
+    --c-muted: #666666;
+    --c-soft: #2b2b2b;
+    --c-line: #deded8;
+    --c-line-strong: #101010;
+    --c-accent: #719a16;
+    /* Darker shade of the green so small text stays readable (WCAG AA) */
+    --c-accent-text: #4f6c0e;
+    --c-on-accent: #101010;
+    --c-shadow: #101010;
+    --c-overlay: rgba(247, 246, 242, 0.8);
+    --c-sale: #c2410c;
+    --grain-opacity: 0;
+    --halftone: rgba(16, 16, 16, 0.16);
+
+    --color-background: var(--c-bg);
+    --color-foreground: var(--c-text);
+  }
+{% endstyle %}

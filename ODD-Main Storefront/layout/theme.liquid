@@ -1,0 +1,66 @@
+<!doctype html>
+<html
+  lang="{{ request.locale.iso_code }}"
+  data-theme="{{ settings.default_theme | default: 'dark' }}"
+  {% unless settings.enable_animations %}
+    data-animations="off"
+  {% endunless %}
+>
+  <head>
+    {% render 'meta-tags' %}
+
+    {% # Runs before anything paints: applies the saved theme so there is no flash of the wrong colors. %}
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('odd-theme');
+          if (saved === 'dark' || saved === 'light') {
+            document.documentElement.setAttribute('data-theme', saved);
+          }
+        } catch (e) {}
+        document.documentElement.classList.add('js');
+      })();
+    </script>
+
+    <meta name="theme-color" content="#101010" media="(prefers-color-scheme: dark)">
+    <meta name="theme-color" content="#F7F6F2" media="(prefers-color-scheme: light)">
+
+    {{ 'archivo-black-latin-400-normal.woff2' | asset_url | preload_tag: as: 'font', type: 'font/woff2', crossorigin: 'anonymous' }}
+    {{ 'space-grotesk-latin-400-normal.woff2' | asset_url | preload_tag: as: 'font', type: 'font/woff2', crossorigin: 'anonymous' }}
+
+    {% # Design tokens (colors, type, spacing) for both themes %}
+    {% render 'css-variables' %}
+
+    {{ 'critical.css' | asset_url | stylesheet_tag: preload: true }}
+    {{ 'odd.css' | asset_url | stylesheet_tag }}
+
+    <script>
+      window.ODD = {
+        routes: {
+          root: {{ routes.root_url | json }},
+          cart: {{ routes.cart_url | json }},
+          cartAdd: {{ routes.cart_add_url | json }}
+        },
+        ajaxCart: {{ settings.ajax_cart | json }},
+        moneyFormat: {{ shop.money_format | json }}
+      };
+    </script>
+    <script src="{{ 'odd.js' | asset_url }}" defer></script>
+
+    {{ content_for_header }}
+  </head>
+
+  <body class="template-{{ template.name }}">
+    <a class="skip-link" href="#MainContent">Skip to content</a>
+
+    {% sections 'header-group' %}
+
+    <main id="MainContent" class="site-main" tabindex="-1">
+      {{ content_for_layout }}
+    </main>
+
+    {% sections 'footer-group' %}
+
+    <div class="toast" data-toast role="status" aria-live="polite" hidden></div>
+  </body>
+</html>

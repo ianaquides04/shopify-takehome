@@ -1,0 +1,232 @@
+{% comment %}
+  08 — Newsletter.
+  Uses Shopify's native customer form: the email is saved as a customer
+  with "accepts marketing" turned on and the tag "newsletter". Shopify
+  shows success or error messages after the page reloads.
+{% endcomment %}
+
+<section class="news full-width" aria-labelledby="NewsTitle-{{ section.id }}">
+  <div class="page-width news__grid">
+    <div class="news__copy">
+      <p class="eyebrow news__eyebrow">
+        <span class="eyebrow__num">{{ section.settings.number | escape }}</span>
+        {{ section.settings.eyebrow | escape }}
+      </p>
+      <h2 class="news__title" id="NewsTitle-{{ section.id }}">
+        {{- section.settings.heading | escape | newline_to_br -}}
+      </h2>
+      {%- if section.settings.text != blank -%}
+        <p class="news__text">{{ section.settings.text | escape }}</p>
+      {%- endif -%}
+    </div>
+
+    <div class="news__form-wrap">
+      {%- assign form_id = 'NewsletterForm-' | append: section.id -%}
+      {%- form 'customer', id: form_id, class: 'news__form' -%}
+        <input type="hidden" name="contact[tags]" value="newsletter">
+
+        {%- if form.posted_successfully? -%}
+          <p class="news__msg news__msg--ok" role="status">
+            {% render 'icon', name: 'bolt' %}
+            {{ section.settings.success | escape }}
+          </p>
+        {%- else -%}
+          <label class="visually-hidden" for="NewsletterEmail-{{ section.id }}">Email address</label>
+          <div class="news__field">
+            <input
+              id="NewsletterEmail-{{ section.id }}"
+              class="news__input"
+              type="email"
+              name="contact[email]"
+              placeholder="your@email.com"
+              autocomplete="email"
+              autocorrect="off"
+              autocapitalize="off"
+              required
+              {% if form.errors %}
+                aria-invalid="true" aria-describedby="NewsletterError-{{ section.id }}"
+              {% endif %}
+            >
+            <button type="submit" class="news__submit">
+              {{- section.settings.button | escape -}}
+              {% render 'icon', name: 'arrow' %}
+            </button>
+          </div>
+          {%- if form.errors -%}
+            <p class="news__msg news__msg--error" id="NewsletterError-{{ section.id }}" role="alert">
+              {{ form.errors.translated_fields.email | capitalize }}
+              {{ form.errors.messages.email }}
+            </p>
+          {%- endif -%}
+          <p class="news__fine">{{ section.settings.fine_print | escape }}</p>
+        {%- endif -%}
+      {%- endform -%}
+    </div>
+  </div>
+  <div class="news__ticker" aria-hidden="true">
+    <span>{{ section.settings.ticker | escape }}</span><span>{{ section.settings.ticker | escape }}</span>
+  </div>
+</section>
+
+{% stylesheet %}
+  .news {
+    margin-block: calc(var(--section-gap) / 2) 0;
+    position: relative;
+    padding-block: clamp(3.5rem, 8vw, 6.5rem) 0;
+    background: var(--c-accent);
+    color: var(--c-on-accent);
+    overflow: hidden;
+  }
+  .news__grid {
+    display: grid;
+    gap: var(--sp-5);
+    align-items: end;
+  }
+  .news__eyebrow,
+  .news__eyebrow .eyebrow__num {
+    color: var(--c-on-accent);
+  }
+  .news__copy > * + * {
+    margin-top: var(--sp-3);
+  }
+  .news__title {
+    font-size: clamp(2.6rem, 8vw, 6.5rem);
+    line-height: 0.86;
+  }
+  .news__text {
+    max-width: 42ch;
+    font-size: var(--fs-lead);
+    font-weight: 500;
+  }
+  .news__field {
+    display: flex;
+    flex-wrap: wrap;
+    border: 2px solid var(--c-on-accent);
+    background: var(--c-on-accent);
+    box-shadow: 8px 8px 0 0 rgba(16, 16, 16, 0.25);
+  }
+  .news__input {
+    flex: 1 1 14rem;
+    min-width: 0;
+    min-height: 3.75rem;
+    padding: 0 1.1rem;
+    border: 0;
+    border-radius: 0;
+    background: #f2f0eb;
+    color: #101010;
+    font-size: 1.05rem;
+  }
+  .news__input::placeholder {
+    color: #666;
+  }
+  .news__input:focus {
+    outline: 3px solid #101010;
+    outline-offset: -3px;
+  }
+  .news__submit {
+    flex: 1 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    min-height: 3.75rem;
+    padding: 0 1.5rem;
+    border: 0;
+    background: #101010;
+    color: #f2f0eb;
+    font-family: var(--font-body);
+    font-size: var(--fs-small);
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+  .news__submit svg {
+    width: 1.1rem;
+    height: 1.1rem;
+    transition: transform var(--dur-fast) var(--ease);
+  }
+  .news__submit:hover svg {
+    transform: translateX(4px);
+  }
+  .news__submit:focus-visible {
+    outline: 3px solid #f2f0eb;
+    outline-offset: -6px;
+  }
+  .news__fine {
+    margin-top: var(--sp-3);
+    font-size: var(--fs-xs);
+    font-weight: 500;
+  }
+  .news__msg {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin-top: var(--sp-3);
+    font-weight: 700;
+  }
+  .news__msg svg {
+    width: 1.25rem;
+    height: 1.25rem;
+    fill: currentColor;
+    stroke: none;
+  }
+  .news__msg--ok {
+    margin-top: 0;
+    padding: 1.1rem 1.25rem;
+    background: #101010;
+    color: #c5f542;
+    font-size: 1.1rem;
+  }
+  .news__msg--error {
+    padding: 0.5rem 0.75rem;
+    background: #101010;
+    color: #ff8a70;
+  }
+  .news__ticker {
+    display: flex;
+    width: max-content;
+    margin-top: clamp(3rem, 7vw, 5rem);
+    font-family: var(--font-display);
+    font-size: clamp(3rem, 10vw, 8rem);
+    line-height: 0.8;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: transparent;
+    -webkit-text-stroke: 1.5px var(--c-on-accent);
+    animation: odd-marquee 30s linear infinite;
+    transform: translateY(0.12em);
+  }
+  .news__ticker span {
+    padding-right: 0.5em;
+  }
+
+  @media (min-width: 1024px) {
+    .news__grid {
+      grid-template-columns: 7fr 5fr;
+      gap: var(--sp-6);
+    }
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "ODD — Newsletter",
+  "settings": [
+    { "type": "text", "id": "number", "label": "Number", "default": "05" },
+    { "type": "text", "id": "eyebrow", "label": "Label", "default": "The ODD list" },
+    { "type": "textarea", "id": "heading", "label": "Heading", "default": "Get weird\nfirst." },
+    {
+      "type": "text",
+      "id": "text",
+      "label": "Text",
+      "default": "Early access to drops, secret restocks and one very strange email a week. No spam — we're too busy."
+    },
+    { "type": "text", "id": "button", "label": "Button label", "default": "Join" },
+    { "type": "text", "id": "success", "label": "Success message", "default": "You're on the list. Welcome to the department." },
+    { "type": "text", "id": "fine_print", "label": "Fine print", "default": "Unsubscribe any time. We never share your email." },
+    { "type": "text", "id": "ticker", "label": "Scrolling text", "default": "Join the uncommon ✺ Join the uncommon ✺" }
+  ],
+  "presets": [{ "name": "ODD — Newsletter", "category": "ODD" }]
+}
+{% endschema %}

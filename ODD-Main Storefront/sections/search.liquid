@@ -1,0 +1,101 @@
+{% comment %}
+  This section is used in the search template to render search results for
+  products, articles, and pages. Products use the shared ODD product card.
+
+  https://shopify.dev/docs/storefronts/themes/architecture/templates/search
+{% endcomment %}
+
+<div class="search-page">
+  <header class="page-head">
+    <p class="eyebrow"><span class="eyebrow__num">?</span> {{ 'search.title' | t }}</p>
+    <form action="{{ routes.search_url }}" method="get" role="search" class="search-modal__form">
+      <label for="SearchPage-{{ section.id }}" class="visually-hidden">{{ 'search.title' | t }}</label>
+      <input
+        id="SearchPage-{{ section.id }}"
+        class="search-modal__input"
+        type="search"
+        name="q"
+        value="{{ search.terms | escape }}"
+        placeholder="{{ 'search.placeholder' | t }}"
+      >
+      <button type="submit" class="icon-btn">
+        {% render 'icon', name: 'arrow' %}
+        <span class="visually-hidden">{{ 'search.submit' | t }}</span>
+      </button>
+    </form>
+    {%- if search.performed -%}
+      <p class="search-page__count">
+        {%- if search.results_count == 0 -%}
+          {{ 'search.no_results_html' | t: terms: search.terms }}
+        {%- else -%}
+          {{ 'search.results_for_html' | t: terms: search.terms, count: search.results_count }}
+        {%- endif -%}
+      </p>
+    {%- endif -%}
+  </header>
+
+  {%- if search.performed and search.results_count > 0 -%}
+    {%- paginate search.results by 24 -%}
+      <ul class="product-grid product-grid--4" role="list">
+        {%- for result in search.results -%}
+          <li>
+            {%- if result.object_type == 'product' -%}
+              {% render 'product-card', product: result, index: forloop.index0 %}
+            {%- else -%}
+              <article class="search-page__other card">
+                <p class="card__meta">{{ result.object_type | capitalize }}</p>
+                <h3 class="card__title"><a href="{{ result.url }}">{{ result.title | escape }}</a></h3>
+                <p>{{ result.content | strip_html | truncatewords: 18 }}</p>
+              </article>
+            {%- endif -%}
+          </li>
+        {%- endfor -%}
+      </ul>
+
+      {%- if paginate.pages > 1 -%}
+        <nav aria-label="Pagination">
+          <ul class="pagination" role="list">
+            {%- if paginate.previous -%}
+              <li><a href="{{ paginate.previous.url }}" aria-label="Previous page">{% render 'icon', name: 'arrow-left' %}</a></li>
+            {%- endif -%}
+            {%- for part in paginate.parts -%}
+              <li>
+                {%- if part.is_link -%}
+                  <a href="{{ part.url }}">{{ part.title }}</a>
+                {%- elsif part.title contains 'hellip' -%}
+                  <span>&hellip;</span>
+                {%- else -%}
+                  <span aria-current="page">{{ part.title }}</span>
+                {%- endif -%}
+              </li>
+            {%- endfor -%}
+            {%- if paginate.next -%}
+              <li><a href="{{ paginate.next.url }}" aria-label="Next page">{% render 'icon', name: 'arrow' %}</a></li>
+            {%- endif -%}
+          </ul>
+        </nav>
+      {%- endif -%}
+    {%- endpaginate -%}
+  {%- endif -%}
+</div>
+
+{% stylesheet %}
+  .search-page {
+    padding-bottom: var(--section-gap);
+  }
+  .search-page__count {
+    color: var(--c-muted);
+  }
+  .search-page__other {
+    padding: var(--sp-3);
+    border: 1px solid var(--c-line);
+    height: 100%;
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "t:general.search",
+  "settings": []
+}
+{% endschema %}

@@ -1,0 +1,130 @@
+/*
+ * ------------------------------------------------------------
+ * IMPORTANT: The contents of this file are auto-generated.
+ *
+ * This file may be updated by the Shopify admin theme editor
+ * or related systems. Please exercise caution as any changes
+ * made to this file may be overwritten.
+ * ------------------------------------------------------------
+ */
+{
+  "sections": {
+    "hero": {
+      "type": "odd-hero",
+      "settings": {
+        "issue": "Vol. 07",
+        "eyebrow": "The Uncommon Department",
+        "heading": "Made for\nthe odd\nones out.",
+        "highlight": "odd",
+        "text": "<p>Streetwear, collectibles, underground art and gaming gear — one department for every subculture that never fit the aisle.</p>",
+        "cta_label": "Shop the drop",
+        "cta_link": "",
+        "cta2_label": "Browse departments",
+        "cta2_link": "",
+        "sticker": "New drop",
+        "caption": "Drop 07 — Glitch Garden",
+        "badge_text": "The uncommon department ✺ Est. 2026 ✺ ",
+        "directory": "Apparel, Collectibles, Art & Prints, Accessories, Gaming & Lifestyle Gear, Merch"
+      }
+    },
+    "introduction": {
+      "type": "odd-introduction",
+      "blocks": {
+        "point-1": { "type": "point", "settings": { "title": "Small batch", "text": "Limited runs from independent makers. When it's gone, it's gone." } },
+        "point-2": { "type": "point", "settings": { "title": "Artist first", "text": "Fair splits for every illustrator, sculptor and designer we stock." } },
+        "point-3": { "type": "point", "settings": { "title": "All subcultures", "text": "Streetwear next to vinyl figures next to zines. That's the point." } }
+      },
+      "block_order": ["point-1", "point-2", "point-3"],
+      "settings": {
+        "number": "00",
+        "eyebrow": "Manifesto",
+        "statement": "ODD is a department store for everyone who *never fit the aisle* — skaters, collectors, artists, gamers and the gloriously in-between.",
+        "text": "<p>We work with independent designers, small-batch toy makers and underground illustrators to stock things you won't find at the mall. Every drop is limited. Every piece has a story.</p>",
+        "link_label": "Meet the makers",
+        "link": ""
+      }
+    },
+    "categories": {
+      "type": "odd-categories",
+      "blocks": {
+        "cat-apparel": { "type": "category", "settings": { "title": "Apparel", "subtitle": "Tees, outerwear, headwear" } },
+        "cat-collectibles": { "type": "category", "settings": { "title": "Collectibles", "subtitle": "Vinyl, resin, blind boxes" } },
+        "cat-art": { "type": "category", "settings": { "title": "Art & Prints", "subtitle": "Risos, screenprints, zines" } },
+        "cat-accessories": { "type": "category", "settings": { "title": "Accessories", "subtitle": "Pins, patches, bags" } },
+        "cat-gear": { "type": "category", "settings": { "title": "Gear", "subtitle": "Desk mats, controllers, tech" } }
+      },
+      "block_order": ["cat-apparel", "cat-collectibles", "cat-art", "cat-accessories", "cat-gear"],
+      "settings": {
+        "number": "01",
+        "eyebrow": "Store directory",
+        "heading": "Pick a department",
+        "text": "Five floors of uncommon goods. Take the stairs, take the elevator, take whatever you want (at checkout)."
+      }
+    },
+    "featured": {
+      "type": "odd-featured-collection",
+      "settings": {
+        "number": "02",
+        "eyebrow": "Staff picks",
+        "heading": "Certified odd",
+        "collection": "",
+        "products_to_show": 8,
+        "columns": "4"
+      }
+    },
+    "editorial": {
+      "type": "odd-editorial",
+      "blocks": {
+        "spec-1": { "type": "spec", "settings": { "label": "Edition", "value": "300 pcs" } },
+        "spec-2": { "type": "spec", "settings": { "label": "Artists", "value": "Static Moss" } },
+        "spec-3": { "type": "spec", "settings": { "label": "Drops", "value": "Fri 20:00" } }
+      },
+      "block_order": ["spec-1", "spec-2", "spec-3"],
+      "settings": {
+        "number": "03",
+        "eyebrow": "Limited release",
+        "heading": "Glitch\nGarden",
+        "text": "<p>A collab with risograph duo Static Moss: corrupted botanicals on heavyweight tees, a 3-colour print set and a blind-box creature that only grows in broken code.</p>",
+        "spine": "Drop 07 — Collab series",
+        "flip": false,
+        "cta_label": "Explore the drop",
+        "cta_link": ""
+      }
+    },
+    "oddity": {
+      "type": "odd-oddity-machine",
+      "settings": {
+        "number": "✺",
+        "eyebrow": "Feeling lucky?",
+        "heading": "Can't decide?\nLet fate shop.",
+        "text": "Pull the lever and the machine picks a random oddity from the shelves. No algorithms, no influencers — just chaos.",
+        "button": "Pull the lever",
+        "collection": ""
+      }
+    },
+    "new-arrivals": {
+      "type": "odd-new-arrivals",
+      "settings": {
+        "number": "04",
+        "eyebrow": "Fresh off the truck",
+        "heading": "New arrivals",
+        "collection": "",
+        "products_to_show": 10
+      }
+    },
+    "newsletter": {
+      "type": "odd-newsletter",
+      "settings": {
+        "number": "05",
+        "eyebrow": "The ODD list",
+        "heading": "Get weird\nfirst.",
+        "text": "Early access to drops, secret restocks and one very strange email a week. No spam — we're too busy.",
+        "button": "Join",
+        "success": "You're on the list. Welcome to the department.",
+        "fine_print": "Unsubscribe any time. We never share your email.",
+        "ticker": "Join the uncommon ✺ Join the uncommon ✺"
+      }
+    }
+  },
+  "order": ["hero", "introduction", "categories", "featured", "editorial", "oddity", "new-arrivals", "newsletter"]
+}

@@ -1,0 +1,338 @@
+{% comment %}
+  ★ Standout feature — The Oddity Machine.
+  "Can't decide? Pull the lever." The machine flicks through products
+  like a slot machine and lands on a random one, which can be added to
+  the cart right there (single-variant products) or opened.
+
+  How it works:
+  1. Liquid writes the products of the chosen collection into a small
+     JSON list inside <script type="application/json">.
+  2. assets/odd.js (initOddityMachine) reads that list, animates the
+     "spin" and shows the winner. Screen readers hear the result via
+     an aria-live region. Reduced-motion users get the result instantly.
+  3. "Add to cart" is a normal Shopify product form, enhanced by the
+     site-wide AJAX cart.
+{% endcomment %}
+
+{%- liquid
+  assign col = section.settings.collection
+  if col == blank
+    assign col = collections['all']
+  endif
+-%}
+
+<section class="oddity odd-section" aria-labelledby="OddityTitle-{{ section.id }}">
+  <div class="oddity__grid">
+    <div class="oddity__copy">
+      <p class="eyebrow">
+        <span class="eyebrow__num">{{ section.settings.number | escape }}</span>
+        {{ section.settings.eyebrow | escape }}
+      </p>
+      <h2 id="OddityTitle-{{ section.id }}">{{ section.settings.heading | escape | newline_to_br }}</h2>
+      <p class="oddity__text">{{ section.settings.text | escape }}</p>
+      <ul class="oddity__rules" role="list">
+        <li><span>01</span> Pull the lever</li>
+        <li><span>02</span> Meet your oddity</li>
+        <li><span>03</span> Adopt it — or spin again</li>
+      </ul>
+    </div>
+
+    <div class="machine" data-oddity>
+      <div class="machine__top">
+        <span class="machine__brand">The Oddity Machine</span>
+        <span class="machine__lights" aria-hidden="true"><i></i><i></i><i></i></span>
+      </div>
+
+      <div class="machine__window">
+        <div class="machine__screen" data-oddity-screen>
+          <img class="machine__img" data-oddity-img alt="" hidden width="600" height="600">
+          <div class="machine__idle" aria-hidden="true">?</div>
+        </div>
+        <div class="machine__readout">
+          <p class="machine__meta" data-oddity-meta>Insert curiosity</p>
+          <p class="machine__title" data-oddity-title>Your next oddity is waiting.</p>
+          <p class="machine__price" data-oddity-price></p>
+        </div>
+      </div>
+
+      <div class="machine__controls">
+        <button type="button" class="machine__lever" data-oddity-pull>
+          {% render 'icon', name: 'shuffle' %}
+          <span>{{ section.settings.button | escape }}</span>
+        </button>
+
+        <div class="machine__result">
+          <form action="{{ routes.cart_add_url }}" method="post" data-oddity-form data-ajax-cart hidden>
+            <input type="hidden" name="id" value="">
+            <input type="hidden" name="quantity" value="1">
+            <button type="submit" class="btn btn--accent btn--block">Adopt it — add to cart</button>
+          </form>
+          <a class="btn btn--ghost btn--block" href="#" data-oddity-view hidden>View details</a>
+        </div>
+      </div>
+
+      <div class="machine__foot" aria-hidden="true">
+        <span>Spins <b data-oddity-count>000</b></span>
+        <span>{{ col.products_count | default: 0 }} oddities loaded</span>
+      </div>
+
+      <p class="visually-hidden" aria-live="polite" data-oddity-live></p>
+
+      <script type="application/json" data-oddity-json>
+        [
+          {%- for product in col.products limit: 40 -%}
+            {%- liquid
+              assign variant_id = nil
+              if product.has_only_default_variant and product.available
+                assign variant_id = product.selected_or_first_available_variant.id
+              endif
+              assign img = nil
+              if product.featured_image
+                assign img = product.featured_image | image_url: width: 600
+              endif
+            -%}
+            {
+              "title": {{ product.title | json }},
+              "url": {{ product.url | json }},
+              "type": {{ product.type | default: product.vendor | json }},
+              "price": {{ product.price | money | strip_html | json }},
+              "image": {{ img | json }},
+              "available": {{ product.available | json }},
+              "variant_id": {{ variant_id | json }}
+            }{% unless forloop.last %},{% endunless %}
+          {%- endfor -%}
+        ]
+      </script>
+    </div>
+  </div>
+</section>
+
+{% stylesheet %}
+  .oddity__grid {
+    display: grid;
+    gap: var(--sp-5);
+    align-items: center;
+  }
+  .oddity__copy > * + * {
+    margin-top: var(--sp-4);
+  }
+  .oddity__text {
+    max-width: 40ch;
+    font-size: var(--fs-lead);
+    color: var(--c-soft);
+  }
+  .oddity__rules {
+    display: grid;
+    gap: 0.5rem;
+    list-style: none;
+    padding: 0;
+    font-size: var(--fs-small);
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  .oddity__rules span {
+    margin-right: 0.6rem;
+    color: var(--c-accent-text);
+  }
+
+  .machine {
+    position: relative;
+    max-width: 30rem;
+    width: 100%;
+    justify-self: center;
+    padding: 1rem;
+    border: 2px solid var(--c-text);
+    background: var(--c-surface);
+    box-shadow: 12px 12px 0 0 var(--c-shadow);
+  }
+  .machine__top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.25rem 0.25rem 0.9rem;
+  }
+  .machine__brand {
+    font-family: var(--font-display);
+    font-size: 1.05rem;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+  }
+  .machine__lights {
+    display: flex;
+    gap: 0.35rem;
+  }
+  .machine__lights i {
+    width: 0.65rem;
+    height: 0.65rem;
+    border-radius: 50%;
+    background: var(--c-line-strong);
+  }
+  .machine.is-spinning .machine__lights i {
+    animation: machine-blink 0.4s steps(1) infinite;
+  }
+  .machine.is-spinning .machine__lights i:nth-child(2) { animation-delay: 0.13s; }
+  .machine.is-spinning .machine__lights i:nth-child(3) { animation-delay: 0.26s; }
+  .machine.has-result .machine__lights i { background: var(--c-accent); }
+  @keyframes machine-blink {
+    0% { background: var(--c-accent); }
+    50% { background: var(--c-line-strong); }
+  }
+  .machine__window {
+    border: 1.5px solid var(--c-text);
+    background: var(--c-bg);
+  }
+  .machine__screen {
+    position: relative;
+    aspect-ratio: 1;
+    overflow: hidden;
+    background-image: radial-gradient(var(--halftone) 1.2px, transparent 1.5px);
+    background-size: 9px 9px;
+    border-bottom: 1.5px solid var(--c-text);
+  }
+  .machine__img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .machine__screen.is-flick .machine__img {
+    animation: machine-flick 0.12s linear;
+  }
+  @keyframes machine-flick {
+    from { transform: translateY(-12%); filter: blur(3px); }
+    to { transform: none; filter: none; }
+  }
+  .machine__idle {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    font-family: var(--font-display);
+    font-size: clamp(8rem, 30vw, 12rem);
+    color: transparent;
+    -webkit-text-stroke: 2px var(--c-text);
+    animation: machine-wobble 3s var(--ease) infinite;
+  }
+  .machine__img:not([hidden]) + .machine__idle {
+    display: none;
+  }
+  @keyframes machine-wobble {
+    0%, 100% { transform: rotate(-6deg); }
+    50% { transform: rotate(6deg); }
+  }
+  .machine__readout {
+    display: grid;
+    gap: 0.2rem;
+    min-height: 6.5rem;
+    padding: 0.9rem 1rem;
+  }
+  .machine__meta {
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--c-accent-text);
+  }
+  .machine__title {
+    font-family: var(--font-display);
+    font-size: 1.35rem;
+    line-height: 1.05;
+    text-transform: uppercase;
+  }
+  .machine__price {
+    font-weight: 700;
+  }
+  .machine__controls {
+    display: grid;
+    gap: 0.75rem;
+    margin-top: 1rem;
+  }
+  .machine__lever {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    min-height: 4rem;
+    border: 2px solid var(--c-text);
+    background: var(--c-text);
+    color: var(--c-bg);
+    font-family: var(--font-display);
+    font-size: 1.35rem;
+    text-transform: uppercase;
+    cursor: pointer;
+    box-shadow: 0 6px 0 0 var(--c-accent);
+    transition: transform var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+  }
+  .machine__lever svg {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+  .machine__lever:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 0 0 var(--c-accent);
+  }
+  .machine__lever:active,
+  .machine__lever:disabled {
+    transform: translateY(6px);
+    box-shadow: 0 0 0 0 var(--c-accent);
+  }
+  .machine__lever:disabled {
+    cursor: progress;
+  }
+  .machine__result {
+    display: grid;
+    gap: 0.5rem;
+  }
+  .machine__result [hidden] {
+    display: none;
+  }
+  .machine__foot {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 0.9rem;
+    padding-top: 0.75rem;
+    border-top: 1px dashed var(--c-line-strong);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--c-muted);
+  }
+  .machine__foot b {
+    color: var(--c-text);
+  }
+
+  @media (min-width: 1024px) {
+    .oddity__grid {
+      grid-template-columns: 6fr 5fr;
+      gap: var(--sp-6);
+    }
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "ODD — Oddity Machine",
+  "settings": [
+    { "type": "text", "id": "number", "label": "Number", "default": "✺" },
+    { "type": "text", "id": "eyebrow", "label": "Label", "default": "Feeling lucky?" },
+    { "type": "textarea", "id": "heading", "label": "Heading", "default": "Can't decide?\nLet fate shop." },
+    {
+      "type": "text",
+      "id": "text",
+      "label": "Text",
+      "default": "Pull the lever and the machine picks a random oddity from the shelves. No algorithms, no influencers — just chaos."
+    },
+    { "type": "text", "id": "button", "label": "Lever label", "default": "Pull the lever" },
+    {
+      "type": "collection",
+      "id": "collection",
+      "label": "Collection to pick from",
+      "info": "Leave empty to use all products (first 40)."
+    }
+  ],
+  "presets": [{ "name": "ODD — Oddity Machine", "category": "ODD" }]
+}
+{% endschema %}
