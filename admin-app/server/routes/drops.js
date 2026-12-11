@@ -1,0 +1,252 @@
+import { Router } from 'express';
+import { eq, desc } from 'drizzle-orm';
+import { db } from '../db.js';
+import { drops, dropProducts, stores } from '../db/schema.js';
+
+const router = Router();
+
+// GET all drops, including their assigned products
+router.get('/', async (req, res) => {
+  try {
+    const allDrops = await db
+      .select()
+      .from(drops)
+      .orderBy(desc(drops.createdAt));
+
+    const result = await Promise.all(
+      allDrops.map(async (drop) => {
+        const products = await db
+          .select()
+          .from(dropProducts)
+          .where(eq(dropProducts.dropId, drop.id));
+
+        return {
+          ...drop,
+          products,
+        };
+      }),
+    );
+
+    res.json({
+      success: true,
+      data: result,
+    });
+  } catch (error) {
+    console.error('Failed to retrieve drops:', error);
+
+    res.status(500).json({
+      success: false,
+      message: 'Unable to retrieve drops.',
+    });
+  }
+});
+
+// GET one drop, including its assigned products
+router.get('/:id', async (req, res) => {
+  try {
+    const dropId = Number(req.params.id);
+
+    if (!Number.isInteger(dropId) || dropId <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid drop ID.',
+      });
+    }
+
+    const [drop] = await db
+      .select()
+      .from(drops)
+      .where(eq(drops.id, dropId))
+      .limit(1);
+
+    if (!drop) {
+      return res.status(404).json({
+        success: false,
+        message: 'Drop not found.',
+      });
+    }
+
+    const products = await db
+      .select()
+      .from(dropProducts)
+      .where(eq(dropProducts.dropId, dropId));
+
+    res.json({
+      success: true,
+      data: {
+        ...drop,
+        products,
+      },
+    });
+  } catch (error) {
+    console.error('Failed to retrieve drop:', error);
+
+    res.status(500).json({
+      success: false,
+      message: 'Unable to retrieve drop.',
+    });
+  }
+});
+
+// CREATE a new drop
+router.post('/', async (req, res) => {
+  try {
+    const { name, description, status, startAt, endAt } = req.body;
+
+    if (!name || !name.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: 'Drop name is required.',
+      });
+    }
+
+    const [store] = await db.select().from(stores).limit(1);
+
+    if (!store) {
+      return res.status(400).json({
+        success: false,
+        message: 'No store is registered.',
+      });
+    }
+
+    const [result] = await db.insert(drops).values({
+      storeId: store.id,
+      name: name.trim(),
+      description: description || '',
+      status: status || 'draft',
+      startAt: startAt ? new Date(startAt) : null,
+      endAt: endAt ? new Date(endAt) : null,
+    });
+
+    const [createdDrop] = await db
+      .select()
+      .from(drops)
+      .where(eq(drops.id, result.insertId));
+
+    res.status(201).json({
+      success: true,
+      data: { ...createdDrop, products: [] },
+    });
+  } catch (error) {
+    console.error('Failed to create drop:', error);
+
+    res.status(500).json({
+      success: false,
+      message: 'Unable to create drop.',
+    });
+  }
+});
+
+// UPDATE an existing drop
+router.put('/:id', async (req, res) => {
+  try {
+    const dropId = Number(req.params.id);
+    const { name, description, status, startAt, endAt } = req.body;
+
+    if (!Number.isInteger(dropId) || dropId <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid drop ID.',
+      });
+    }
+
+    if (name !== undefined && !name.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: 'Drop name cannot be empty.',
+      });
+    }
+
+    const [existing] = await db
+      .select()
+      .from(drops)
+      .where(eq(drops.id, dropId))
+      .limit(1);
+
+    if (!existing) {
+      return res.status(404).json({
+        success: false,
+        message: 'Drop not found.',
+      });
+    }
+
+    await db.update(drops)
+      .set({
+        ...(name !== undefined && { name: name.trim() }),
+        ...(description !== undefined && { description }),
+        ...(status !== undefined && { status }),
+        ...(startAt !== undefined && {
+          startAt: startAt ? new Date(startAt) : null,
+        }),
+        ...(endAt !== undefined && {
+          endAt: endAt ? new Date(endAt) : null,
+        }),
+      })
+      .where(eq(drops.id, dropId));
+
+    const [updatedDrop] = await db
+      .select()
+      .from(drops)
+      .where(eq(drops.id, dropId));
+
+    const products = await db
+      .select()
+      .from(dropProducts)
+      .where(eq(dropProducts.dropId, dropId));
+
+    res.json({
+      success: true,
+      data: { ...updatedDrop, products },
+    });
+  } catch (error) {
+    console.error('Failed to update drop:', error);
+
+    res.status(500).json({
+      success: false,
+      message: 'Unable to update drop.',
+    });
+  }
+});
+
+// DELETE a drop
+router.delete('/:id', async (req, res) => {
+  try {
+    const dropId = Number(req.params.id);
+
+    if (!Number.isInteger(dropId) || dropId <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid drop ID.',
+      });
+    }
+
+    const [existing] = await db
+      .select()
+      .from(drops)
+      .where(eq(drops.id, dropId))
+      .limit(1);
+
+    if (!existing) {
+      return res.status(404).json({
+        success: false,
+        message: 'Drop not found.',
+      });
+    }
+
+    await db.delete(drops).where(eq(drops.id, dropId));
+
+    res.json({
+      success: true,
+      message: 'Drop deleted successfully.',
+    });
+  } catch (error) {
+    console.error('Failed to delete drop:', error);
+
+    res.status(500).json({
+      success: false,
+      message: 'Unable to delete drop.',
+    });
+  }
+});
+
+export default router;

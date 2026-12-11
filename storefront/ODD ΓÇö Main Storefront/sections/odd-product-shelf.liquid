@@ -1,0 +1,50 @@
+{% assign shelf_collection = section.settings.collection %}
+{% if shelf_collection == blank %}
+  {% assign shelf_collection = collections.all %}
+{% endif %}
+{% assign shelf_products = shelf_collection.products %}
+{% if section.settings.sort_newest %}
+  {% assign shelf_products = shelf_products | sort: 'created_at' | reverse %}
+{% endif %}
+
+<section class="odd-product-shelf">
+  <div class="odd-section-heading">
+    <div>
+      <span class="odd-eyebrow">{{ section.settings.eyebrow | escape }}</span>
+      <h2>{{ section.settings.heading | escape }}</h2>
+    </div>
+    {% if shelf_collection != blank %}
+      <a class="odd-text-link" href="{{ shelf_collection.url }}">{{ section.settings.link_label | default: 'See the whole collection' | escape }} <span aria-hidden="true">↗</span></a>
+    {% endif %}
+  </div>
+  {% if shelf_collection != blank and shelf_collection.products_count > 0 %}
+    <div class="odd-product-grid">
+      {% for product in shelf_products limit: section.settings.product_limit %}
+        {% render 'odd-product-card', product: product %}
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="odd-empty-note">
+      <span aria-hidden="true">✳</span>
+      <p>{{ section.settings.empty_copy | escape }}</p>
+      <a class="odd-text-link" href="{{ routes.all_products_collection_url }}">Browse all products <span aria-hidden="true">↗</span></a>
+    </div>
+  {% endif %}
+</section>
+
+{% schema %}
+{
+  "name": "ODD — Product shelf",
+  "settings": [
+    { "type": "text", "id": "eyebrow", "label": "Eyebrow", "default": "THE DEPARTMENT PICKS" },
+    { "type": "text", "id": "heading", "label": "Heading", "default": "Current obsessions" },
+    { "type": "collection", "id": "collection", "label": "Collection (optional; all products if blank)" },
+    { "type": "range", "id": "product_limit", "label": "Products to show", "min": 2, "max": 8, "step": 1, "default": 4 },
+    { "type": "checkbox", "id": "sort_newest", "label": "Sort newest first", "default": false },
+    { "type": "text", "id": "link_label", "label": "Collection link label", "default": "See the whole collection" },
+    { "type": "text", "id": "empty_copy", "label": "Empty state", "default": "The shelves are still being arranged. Check back soon." },
+    { "type": "checkbox", "id": "show_vendor", "label": "Show vendor", "default": false }
+  ],
+  "presets": [{ "name": "ODD — Product shelf" }]
+}
+{% endschema %}

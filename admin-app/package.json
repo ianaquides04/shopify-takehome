@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "server": "nodemon server/index.js",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate"
+    "db:migrate": "drizzle-kit migrate",
+    "db:seed": "node server/db/seed.js"
   },
   "dependencies": {
     "cors": "^2.8.6",

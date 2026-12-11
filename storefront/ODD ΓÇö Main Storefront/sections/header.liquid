@@ -1,0 +1,95 @@
+{% if section.settings.announcement_text != blank %}
+  <div class="odd-announcement">
+    <p>{{ section.settings.announcement_text | escape }}</p>
+    {% if section.settings.announcement_link != blank %}
+      <a href="{{ section.settings.announcement_link }}">{{ section.settings.announcement_link_text | default: 'Explore' | escape }} <span aria-hidden="true">↗</span></a>
+    {% endif %}
+  </div>
+{% endif %}
+
+<header class="odd-header">
+  <div class="odd-header__inner">
+    <details class="odd-mobile-menu">
+      <summary aria-label="Open menu"><span class="odd-menu-icon" aria-hidden="true"></span></summary>
+      <nav class="odd-mobile-menu__panel" aria-label="Mobile navigation">
+        {% for link in section.settings.menu.links %}
+          <a href="{{ link.url }}">{{ link.title | escape }}</a>
+        {% endfor %}
+      </nav>
+    </details>
+
+    <a class="odd-wordmark" href="{{ routes.root_url }}" aria-label="{{ shop.name | escape }} home">
+      {% if section.settings.logo != blank %}
+        {{ section.settings.logo | image_url: width: 360 | image_tag: class: 'odd-wordmark__image', alt: shop.name }}
+      {% else %}
+        <span>{{ section.settings.brand_name | default: 'ODD' | escape }}<sup>®</sup></span>
+      {% endif %}
+      <small>{{ section.settings.tagline | default: 'THE UNCOMMON DEPARTMENT' | escape }}</small>
+    </a>
+
+    <nav class="odd-header__nav" aria-label="Main navigation">
+      {% for link in section.settings.menu.links %}
+        <a href="{{ link.url }}">{{ link.title | escape }}</a>
+      {% endfor %}
+    </nav>
+
+    <div class="odd-header__actions">
+      <button class="odd-theme-toggle" type="button" aria-label="Switch to light mode" data-theme-toggle>
+        <span aria-hidden="true">◐</span><span class="odd-theme-toggle__label">Dark</span>
+      </button>
+      {% if shop.customer_accounts_enabled %}
+        <a class="odd-header__account" href="{{ routes.account_url }}">Account</a>
+      {% endif %}
+      <a class="odd-cart-link" href="{{ routes.cart_url }}" aria-label="Cart, {{ cart.item_count }} items">
+        <span>Bag</span><span class="odd-cart-count">{{ cart.item_count }}</span>
+      </a>
+    </div>
+  </div>
+</header>
+
+{% schema %}
+{
+  "name": "ODD header",
+  "settings": [
+    {
+      "type": "link_list",
+      "id": "menu",
+      "label": "Navigation menu"
+    },
+    {
+      "type": "text",
+      "id": "brand_name",
+      "label": "Brand name",
+      "default": "ODD"
+    },
+    {
+      "type": "text",
+      "id": "tagline",
+      "label": "Tagline",
+      "default": "THE UNCOMMON DEPARTMENT"
+    },
+    {
+      "type": "image_picker",
+      "id": "logo",
+      "label": "Logo (optional)"
+    },
+    {
+      "type": "text",
+      "id": "announcement_text",
+      "label": "Announcement",
+      "default": "FOR THE BEAUTIFULLY OUT OF PLACE — FREE SHIPPING OVER $75"
+    },
+    {
+      "type": "text",
+      "id": "announcement_link_text",
+      "label": "Announcement link label",
+      "default": "Shop now"
+    },
+    {
+      "type": "url",
+      "id": "announcement_link",
+      "label": "Announcement link"
+    }
+  ]
+}
+{% endschema %}

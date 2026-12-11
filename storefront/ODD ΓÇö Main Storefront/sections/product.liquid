@@ -1,0 +1,88 @@
+<section class="odd-product">
+  <div class="odd-product__gallery">
+    {% if product.media.size > 0 %}
+      {% for media in product.media %}
+        {% if media.media_type == 'image' %}
+          <div class="odd-product__media">
+            {{ media.preview_image | image_url: width: 1400 | image_tag: widths: '480, 720, 1000, 1400', sizes: '(min-width: 900px) 55vw, 100vw', loading: 'lazy', alt: media.alt | default: product.title }}
+          </div>
+        {% endif %}
+      {% endfor %}
+    {% else %}
+      <div class="odd-product__media odd-product__media--empty">
+        {{ 'product-1' | placeholder_svg_tag }}
+      </div>
+    {% endif %}
+  </div>
+
+  <div class="odd-product__details">
+    <a class="odd-back-link" href="{{ routes.all_products_collection_url }}">← Back to the department</a>
+    {% if section.settings.show_vendor and product.vendor != blank %}
+      <span class="odd-eyebrow">{{ product.vendor | escape }}</span>
+    {% endif %}
+    <h1>{{ product.title | escape }}</h1>
+    <p class="odd-product__price" data-product-price aria-live="polite">{{ product.selected_or_first_available_variant.price | money }}</p>
+    {% if product.description != blank %}
+      <div class="odd-product__description rte">{{ product.description }}</div>
+    {% endif %}
+
+    {% form 'product', product, class: 'odd-product__form' %}
+      {% if product.has_only_default_variant %}
+        <input type="hidden" name="id" value="{{ product.selected_or_first_available_variant.id }}">
+      {% else %}
+        <label for="ProductVariant-{{ section.id }}">Choose your option</label>
+        <select id="ProductVariant-{{ section.id }}" name="id" data-product-variant>
+          {% for variant in product.variants %}
+            <option
+              value="{{ variant.id }}"
+              data-price="{{ variant.price | money | escape }}"
+              data-available="{{ variant.available }}"
+              {% if variant == product.selected_or_first_available_variant %}selected{% endif %}
+            >
+              {{ variant.title | escape }}{% unless variant.available %} — Sold out{% endunless %}
+            </option>
+          {% endfor %}
+        </select>
+      {% endif %}
+      <label for="ProductQuantity-{{ section.id }}">Quantity</label>
+      <div class="odd-quantity">
+        <button type="button" aria-label="Decrease quantity" data-quantity-step="-1">−</button>
+        <input id="ProductQuantity-{{ section.id }}" type="number" name="quantity" value="1" min="1" inputmode="numeric">
+        <button type="button" aria-label="Increase quantity" data-quantity-step="1">+</button>
+      </div>
+      <button class="odd-button odd-button--acid odd-product__submit" type="submit" name="add" {% unless product.available %}disabled{% endunless %} data-add-to-cart data-label-add="{{ section.settings.add_label | escape }}" data-label-unavailable="{{ section.settings.sold_out_label | escape }}">
+        <span data-add-label>{% if product.available %}{{ section.settings.add_label | escape }}{% else %}{{ section.settings.sold_out_label | escape }}{% endif %}</span>
+        <span aria-hidden="true">↗</span>
+      </button>
+      {% if section.settings.show_dynamic_checkout and product.available %}
+        {{ form | payment_button }}
+      {% endif %}
+      {% if form.errors %}
+        <div class="odd-form-message" role="alert">{{ form.errors | default_errors }}</div>
+      {% endif %}
+    {% endform %}
+
+    {% if section.settings.show_share %}
+      <button class="odd-share-button" type="button" data-share-url="{{ canonical_url }}">Share this find <span aria-hidden="true">↗</span></button>
+      <span class="visually-hidden" role="status" data-share-status></span>
+    {% endif %}
+
+    <div class="odd-product__footnote">
+      <span>ODD OBJECT / {{ product.id }}</span>
+      <span>{% if product.available %}IN STOCK{% else %}CURRENTLY OUT OF STOCK{% endif %}</span>
+    </div>
+  </div>
+</section>
+
+{% schema %}
+{
+  "name": "ODD — Product",
+  "settings": [
+    { "type": "checkbox", "id": "show_vendor", "label": "Show vendor", "default": false },
+    { "type": "checkbox", "id": "show_dynamic_checkout", "label": "Show dynamic checkout button", "default": false },
+    { "type": "checkbox", "id": "show_share", "label": "Show share button", "default": true },
+    { "type": "text", "id": "add_label", "label": "Add button label", "default": "Add to bag" },
+    { "type": "text", "id": "sold_out_label", "label": "Sold out label", "default": "Currently unavailable" }
+  ]
+}
+{% endschema %}

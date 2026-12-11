@@ -1,0 +1,213 @@
+import { Router } from 'express';
+import { and, eq } from 'drizzle-orm';
+import { db } from '../db.js';
+import { drops, dropProducts } from '../db/schema.js';
+
+const router = Router();
+
+// Assign products to a drop
+router.post('/drops/:id/products', async (req, res) => {
+  try {
+    const dropId = Number(req.params.id);
+    const { products } = req.body;
+
+    if (!Number.isInteger(dropId) || dropId <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid drop ID.',
+      });
+    }
+
+    if (!Array.isArray(products) || products.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide at least one product.',
+      });
+    }
+
+    const [drop] = await db
+      .select()
+      .from(drops)
+      .where(eq(drops.id, dropId))
+      .limit(1);
+
+    if (!drop) {
+      return res.status(404).json({
+        success: false,
+        message: 'Drop not found.',
+      });
+    }
+
+    const assigned = [];
+
+    for (const item of products) {
+      if (!item.shopifyProductId || !item.productTitle) continue;
+
+      const [existing] = await db
+        .select()
+        .from(dropProducts)
+        .where(
+          and(
+            eq(dropProducts.dropId, dropId),
+            eq(dropProducts.shopifyProductId, String(item.shopifyProductId)),
+          ),
+        )
+        .limit(1);
+
+      if (existing) continue;
+
+      await db.insert(dropProducts).values({
+        dropId,
+        shopifyProductId: String(item.shopifyProductId),
+        productTitle: item.productTitle,
+        productHandle: item.productHandle ?? null,
+        price: item.price == null ? null : String(item.price),
+        inventoryQuantity: Number(item.inventoryQuantity ?? 0),
+        isFeatured: false,
+      });
+
+      const [created] = await db
+        .select()
+        .from(dropProducts)
+        .where(
+          and(
+            eq(dropProducts.dropId, dropId),
+            eq(dropProducts.shopifyProductId, String(item.shopifyProductId)),
+          ),
+        )
+        .limit(1);
+
+      if (created) assigned.push(created);
+    }
+
+    return res.status(201).json({
+      success: true,
+      data: assigned,
+    });
+  } catch (error) {
+    console.error('Product assignment error:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Unable to assign products.',
+    });
+  }
+});
+
+// Remove a product from a drop
+router.delete('/drops/:dropId/products/:productId', async (req, res) => {
+  try {
+    const dropId = Number(req.params.dropId);
+    const productId = Number(req.params.productId);
+
+    if (
+      !Number.isInteger(dropId) || dropId <= 0 ||
+      !Number.isInteger(productId) || productId <= 0
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid ID.',
+      });
+    }
+
+    const [product] = await db
+      .select()
+      .from(dropProducts)
+      .where(
+        and(
+          eq(dropProducts.id, productId),
+          eq(dropProducts.dropId, dropId),
+        ),
+      )
+      .limit(1);
+
+    if (!product) {
+      return res.status(404).json({
+        success: false,
+        message: 'Product assignment not found.',
+      });
+    }
+
+    await db
+      .delete(dropProducts)
+      .where(eq(dropProducts.id, productId));
+
+    return res.json({
+      success: true,
+      data: product,
+    });
+  } catch (error) {
+    console.error('Product removal error:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Unable to remove product.',
+    });
+  }
+});
+
+// Feature or unfeature a product
+router.patch('/drops/:dropId/products/:productId/featured', async (req, res) => {
+  try {
+    const dropId = Number(req.params.dropId);
+    const productId = Number(req.params.productId);
+    const { isFeatured } = req.body;
+
+    if (
+      !Number.isInteger(dropId) || dropId <= 0 ||
+      !Number.isInteger(productId) || productId <= 0
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid ID.',
+      });
+    }
+
+    if (typeof isFeatured !== 'boolean') {
+      return res.status(400).json({
+        success: false,
+        message: 'isFeatured must be true or false.',
+      });
+    }
+
+    const [product] = await db
+      .select()
+      .from(dropProducts)
+      .where(
+        and(
+          eq(dropProducts.id, productId),
+          eq(dropProducts.dropId, dropId),
+        ),
+      )
+      .limit(1);
+
+    if (!product) {
+      return res.status(404).json({
+        success: false,
+        message: 'Product assignment not found.',
+      });
+    }
+
+    await db
+      .update(dropProducts)
+      .set({ isFeatured })
+      .where(eq(dropProducts.id, productId));
+
+    const [updated] = await db
+      .select()
+      .from(dropProducts)
+      .where(eq(dropProducts.id, productId))
+      .limit(1);
+
+    return res.json({
+      success: true,
+      data: updated,
+    });
+  } catch (error) {
+    console.error('Featured product update error:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Unable to update featured product.',
+    });
+  }
+});
+
+export default router;

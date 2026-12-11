@@ -1,0 +1,56 @@
+<footer class="odd-footer">
+  <div class="odd-footer__top">
+    <div>
+      <a class="odd-footer__wordmark" href="{{ routes.root_url }}">ODD<span>®</span></a>
+      <p>{{ section.settings.footer_copy | default: 'A department for the beautifully out of place.' | escape }}</p>
+    </div>
+    {% if section.settings.menu != blank %}
+      <nav class="odd-footer__links" aria-label="Footer navigation">
+        {% for link in section.settings.menu.links %}
+          <a href="{{ link.url }}">{{ link.title | escape }}</a>
+        {% endfor %}
+      </nav>
+    {% endif %}
+    <div class="odd-footer__newsletter">
+      <span class="odd-eyebrow">THE ODD LIST</span>
+      <p>Dispatches from the other side.</p>
+      <a href="#newsletter">Join the list <span aria-hidden="true">↗</span></a>
+    </div>
+  </div>
+  <div class="odd-footer__bottom">
+    <span>© {{ 'now' | date: '%Y' }} {{ shop.name | escape }}. Stay strange.</span>
+    {% if section.settings.show_payment_icons %}
+      <div class="odd-footer__payment" aria-label="Accepted payment methods">
+        {% for type in shop.enabled_payment_types %}
+          {{ type | payment_type_svg_tag }}
+        {% endfor %}
+      </div>
+    {% endif %}
+    <span>{{ powered_by_link }}</span>
+  </div>
+</footer>
+
+{% schema %}
+{
+  "name": "ODD footer",
+  "settings": [
+    {
+      "type": "link_list",
+      "id": "menu",
+      "label": "Footer menu"
+    },
+    {
+      "type": "text",
+      "id": "footer_copy",
+      "label": "Footer copy",
+      "default": "A department for the beautifully out of place."
+    },
+    {
+      "type": "checkbox",
+      "id": "show_payment_icons",
+      "label": "Show payment icons",
+      "default": true
+    }
+  ]
+}
+{% endschema %}

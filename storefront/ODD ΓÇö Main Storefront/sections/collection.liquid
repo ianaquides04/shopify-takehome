@@ -1,0 +1,94 @@
+<section class="odd-collection">
+  <header class="odd-collection__intro">
+    <a class="odd-back-link" href="{{ routes.all_products_collection_url }}">THE DEPARTMENT / INDEX</a>
+    <span class="odd-eyebrow">{{ section.settings.eyebrow | escape }}</span>
+    <h1>{{ collection.title | escape }}</h1>
+    {% if collection.description != blank %}
+      <div class="odd-collection__description rte">{{ collection.description }}</div>
+    {% endif %}
+    <span class="odd-collection__count">{{ collection.products_count }} OBJECTS IN THIS EDIT</span>
+  </header>
+
+  {% paginate collection.products by section.settings.products_per_page %}
+    <div class="odd-collection__toolbar">
+      <p>{{ paginate.items }} {% if paginate.items == 1 %}object{% else %}objects{% endif %}</p>
+      <label for="CollectionSort">Sort by</label>
+      <select id="CollectionSort" name="sort_by" data-sort-select>
+        {% assign current_sort = collection.sort_by | default: collection.default_sort_by %}
+        {% for option in collection.sort_options %}
+          <option value="{{ option.value | escape }}" {% if option.value == current_sort %}selected{% endif %}>{{ option.name | escape }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    {% if collection.filters.size > 0 %}
+      <form class="odd-filter-form" action="{{ collection.url }}" method="get">
+        {% if collection.sort_by != blank %}
+          <input type="hidden" name="sort_by" value="{{ collection.sort_by | escape }}">
+        {% endif %}
+        {% for filter in collection.filters %}
+          <details class="odd-filter">
+            <summary>{{ filter.label | escape }}{% if filter.active_values.size > 0 %}<span> ({{ filter.active_values.size }})</span>{% endif %}</summary>
+            <div class="odd-filter__options">
+              {% case filter.type %}
+                {% when 'list', 'boolean' %}
+                  {% for value in filter.values %}
+                    <label class="odd-filter__choice">
+                      <input type="checkbox" name="{{ value.param_name | escape }}" value="{{ value.value | escape }}" {% if value.active %}checked{% endif %} {% if value.count == 0 and value.active == false %}disabled{% endif %}>
+                      <span>{{ value.label | escape }} <small>({{ value.count }})</small></span>
+                    </label>
+                  {% endfor %}
+                {% when 'price_range' %}
+                  <label>
+                    <span>Minimum price</span>
+                    <input type="number" name="{{ filter.min_value.param_name | escape }}" min="0" placeholder="0" value="{% if filter.min_value.value %}{{ filter.min_value.value | money_without_currency | replace: ',', '' }}{% endif %}">
+                  </label>
+                  <label>
+                    <span>Maximum price</span>
+                    <input type="number" name="{{ filter.max_value.param_name | escape }}" min="0" placeholder="{{ filter.range_max | money_without_currency | replace: ',', '' }}" value="{% if filter.max_value.value %}{{ filter.max_value.value | money_without_currency | replace: ',', '' }}{% endif %}">
+                  </label>
+              {% endcase %}
+            </div>
+          </details>
+        {% endfor %}
+        <button class="odd-button odd-button--small" type="submit">Apply filters</button>
+        <a class="odd-text-link" href="{{ collection.url }}">Clear</a>
+      </form>
+    {% endif %}
+
+    {% if collection.products_count > 0 %}
+      <div class="odd-product-grid odd-product-grid--collection">
+        {% for product in collection.products %}
+          {% render 'odd-product-card', product: product %}
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="odd-empty-note">
+        <span aria-hidden="true">✳</span>
+        <h2>{{ section.settings.empty_heading | escape }}</h2>
+        <p>{{ section.settings.empty_copy | escape }}</p>
+        <a class="odd-button odd-button--outline" href="{{ routes.all_products_collection_url }}">Browse all finds <span aria-hidden="true">↗</span></a>
+      </div>
+    {% endif %}
+
+    {% if paginate.pages > 1 %}
+      <nav class="odd-pagination" aria-label="Pagination">
+        {% if paginate.previous %}<a href="{{ paginate.previous.url }}" aria-label="Previous page">← Previous</a>{% endif %}
+        <span>PAGE {{ paginate.current_page }} / {{ paginate.pages }}</span>
+        {% if paginate.next %}<a href="{{ paginate.next.url }}" aria-label="Next page">Next →</a>{% endif %}
+      </nav>
+    {% endif %}
+  {% endpaginate %}
+</section>
+
+{% schema %}
+{
+  "name": "ODD — Collection",
+  "settings": [
+    { "type": "text", "id": "eyebrow", "label": "Eyebrow", "default": "THE ODD INDEX" },
+    { "type": "range", "id": "products_per_page", "label": "Products per page", "min": 4, "max": 32, "step": 4, "default": 16 },
+    { "type": "text", "id": "empty_heading", "label": "Empty state heading", "default": "Nothing in this orbit. Yet." },
+    { "type": "textarea", "id": "empty_copy", "label": "Empty state copy", "default": "Try another filter or wander back to the full department." }
+  ]
+}
+{% endschema %}
