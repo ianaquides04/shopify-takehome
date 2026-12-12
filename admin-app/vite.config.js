@@ -12,7 +12,7 @@ export default defineConfig({
       5173
     ),
     strictPort: true,
-    allowedHosts: ['alan-contests-collective-volvo.trycloudflare.com'],
+    allowedHosts: ['.trycloudflare.com'],
 
     proxy: {
       '/api': {
