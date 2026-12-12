@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { desc, eq } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import { db } from '../db.js';
 import {
   drops,
@@ -8,10 +8,6 @@ import {
 } from '../db/schema.js';
 
 const router = Router();
-
-// Temporary local-development store ID.
-// This will eventually come from the authenticated Shopify session.
-const STORE_ID = 1;
 
 // Recommendation rules
 const LOW_STOCK_THRESHOLD = 10;
@@ -25,7 +21,6 @@ const MANAGED_TYPES = [
 ];
 
 // Create a consistent identity for each recommendation.
-// This prevents duplicate records when the API is requested repeatedly.
 function getRecommendationKey(rec) {
   return [
     rec.recommendationType,
@@ -34,12 +29,12 @@ function getRecommendationKey(rec) {
   ].join('|');
 }
 
-// Generate recommendations based on current drop and product data.
-async function generateRecommendations() {
+// Generate recommendations for the authenticated store.
+async function generateRecommendations(storeId) {
   const storeDrops = await db
     .select()
     .from(drops)
-    .where(eq(drops.storeId, STORE_ID));
+    .where(eq(drops.storeId, storeId));
 
   const now = new Date();
   const upcomingLimit = new Date(
@@ -68,7 +63,7 @@ async function generateRecommendations() {
         }
 
         candidates.push({
-          storeId: STORE_ID,
+          storeId,
           dropId: drop.id,
           recommendationType: 'low_inventory',
           message: `"${product.productTitle}" in "${drop.name}" has only ${quantity} units remaining.`,
@@ -83,7 +78,7 @@ async function generateRecommendations() {
 
       if (startDate >= now && startDate <= upcomingLimit) {
         candidates.push({
-          storeId: STORE_ID,
+          storeId,
           dropId: drop.id,
           recommendationType: 'upcoming_drop',
           message: `"${drop.name}" is scheduled to launch within the next 7 days. Review it before launch.`,
@@ -95,7 +90,7 @@ async function generateRecommendations() {
     // RULE 3: Draft drops without products
     if (drop.status === 'draft' && products.length === 0) {
       candidates.push({
-        storeId: STORE_ID,
+        storeId,
         dropId: drop.id,
         recommendationType: 'needs_attention',
         message: `"${drop.name}" is still a draft and has no products assigned.`,
@@ -110,7 +105,7 @@ async function generateRecommendations() {
       !products.some((product) => product.isFeatured)
     ) {
       candidates.push({
-        storeId: STORE_ID,
+        storeId,
         dropId: drop.id,
         recommendationType: 'product_organization',
         message: `"${drop.name}" has no featured product. Consider highlighting one.`,
@@ -125,12 +120,13 @@ async function generateRecommendations() {
 // GET recommendations and refresh generated recommendations.
 router.get('/', async (req, res) => {
   try {
-    const candidates = await generateRecommendations();
+    const storeId = req.storeId;
+    const candidates = await generateRecommendations(storeId);
 
     const existingRecommendations = await db
       .select()
       .from(recommendations)
-      .where(eq(recommendations.storeId, STORE_ID));
+      .where(eq(recommendations.storeId, storeId));
 
     const existingByKey = new Map(
       existingRecommendations.map((rec) => [
@@ -154,7 +150,12 @@ router.get('/', async (req, res) => {
           await db
             .update(recommendations)
             .set({ score: candidate.score })
-            .where(eq(recommendations.id, existing.id));
+            .where(
+              and(
+                eq(recommendations.id, existing.id),
+                eq(recommendations.storeId, storeId),
+              ),
+            );
         }
       } else {
         await db.insert(recommendations).values(candidate);
@@ -162,7 +163,6 @@ router.get('/', async (req, res) => {
     }
 
     // Remove outdated generated recommendations.
-    // Read/dismiss state is preserved while a recommendation remains valid.
     for (const existing of existingRecommendations) {
       if (
         MANAGED_TYPES.includes(existing.recommendationType) &&
@@ -170,7 +170,12 @@ router.get('/', async (req, res) => {
       ) {
         await db
           .delete(recommendations)
-          .where(eq(recommendations.id, existing.id));
+          .where(
+            and(
+              eq(recommendations.id, existing.id),
+              eq(recommendations.storeId, storeId),
+            ),
+          );
       }
     }
 
@@ -178,7 +183,7 @@ router.get('/', async (req, res) => {
     const activeRecommendations = await db
       .select()
       .from(recommendations)
-      .where(eq(recommendations.storeId, STORE_ID))
+      .where(eq(recommendations.storeId, storeId))
       .orderBy(
         desc(recommendations.score),
         desc(recommendations.createdAt),
@@ -201,13 +206,12 @@ router.get('/', async (req, res) => {
 });
 
 // MARK ALL recommendations as read.
-// Keep this route before the parameterized routes.
 router.patch('/read-all', async (req, res) => {
   try {
     await db
       .update(recommendations)
       .set({ isRead: true })
-      .where(eq(recommendations.storeId, STORE_ID));
+      .where(eq(recommendations.storeId, req.storeId));
 
     return res.json({
       success: true,
@@ -239,7 +243,12 @@ router.patch('/:id/read', async (req, res) => {
     await db
       .update(recommendations)
       .set({ isRead })
-      .where(eq(recommendations.id, id));
+      .where(
+        and(
+          eq(recommendations.id, id),
+          eq(recommendations.storeId, req.storeId),
+        ),
+      );
 
     return res.json({
       success: true,
@@ -270,7 +279,12 @@ router.patch('/:id/dismiss', async (req, res) => {
     await db
       .update(recommendations)
       .set({ isDismissed: true })
-      .where(eq(recommendations.id, id));
+      .where(
+        and(
+          eq(recommendations.id, id),
+          eq(recommendations.storeId, req.storeId),
+        ),
+      );
 
     return res.json({
       success: true,
@@ -301,7 +315,12 @@ router.patch('/:id/restore', async (req, res) => {
     await db
       .update(recommendations)
       .set({ isDismissed: false })
-      .where(eq(recommendations.id, id));
+      .where(
+        and(
+          eq(recommendations.id, id),
+          eq(recommendations.storeId, req.storeId),
+        ),
+      );
 
     return res.json({
       success: true,

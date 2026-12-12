@@ -10,7 +10,7 @@ router.get('/', async (req, res) => {
     const logs = await db
       .select()
       .from(activityLogs)
-      .where(eq(activityLogs.storeId, 1))
+      .where(eq(activityLogs.storeId, req.storeId))
       .orderBy(desc(activityLogs.createdAt));
 
     return res.json({

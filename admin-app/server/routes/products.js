@@ -41,7 +41,12 @@ router.post('/drops/:id/products', async (req, res) => {
     const [drop] = await db
       .select()
       .from(drops)
-      .where(eq(drops.id, dropId))
+      .where(
+        and(
+          eq(drops.id, dropId),
+          eq(drops.storeId, req.storeId),
+        ),
+      )
       .limit(1);
 
     if (!drop) {
@@ -116,6 +121,7 @@ router.post('/drops/:id/products', async (req, res) => {
     });
   } catch (error) {
     console.error('Product assignment error:', error);
+
     return res.status(500).json({
       success: false,
       message: 'Unable to assign products.',
@@ -139,6 +145,26 @@ router.delete('/drops/:dropId/products/:productId', async (req, res) => {
       });
     }
 
+    // Verify that the drop belongs to the authenticated store first
+    const [drop] = await db
+      .select()
+      .from(drops)
+      .where(
+        and(
+          eq(drops.id, dropId),
+          eq(drops.storeId, req.storeId),
+        ),
+      )
+      .limit(1);
+
+    if (!drop) {
+      return res.status(404).json({
+        success: false,
+        message: 'Drop not found.',
+      });
+    }
+
+    // Find the product assignment inside that drop
     const [product] = await db
       .select()
       .from(dropProducts)
@@ -157,24 +183,21 @@ router.delete('/drops/:dropId/products/:productId', async (req, res) => {
       });
     }
 
-    const [drop] = await db
-      .select()
-      .from(drops)
-      .where(eq(drops.id, dropId))
-      .limit(1);
-
     await db
       .delete(dropProducts)
-      .where(eq(dropProducts.id, productId));
-
-    if (drop) {
-      await logActivity(
-        drop.storeId,
-        dropId,
-        'product_removed',
-        `Removed "${product.productTitle}" from "${drop.name}".`,
+      .where(
+        and(
+          eq(dropProducts.id, productId),
+          eq(dropProducts.dropId, dropId),
+        ),
       );
-    }
+
+    await logActivity(
+      drop.storeId,
+      dropId,
+      'product_removed',
+      `Removed "${product.productTitle}" from "${drop.name}".`,
+    );
 
     return res.json({
       success: true,
@@ -182,6 +205,7 @@ router.delete('/drops/:dropId/products/:productId', async (req, res) => {
     });
   } catch (error) {
     console.error('Product removal error:', error);
+
     return res.status(500).json({
       success: false,
       message: 'Unable to remove product.',
@@ -213,6 +237,26 @@ router.patch('/drops/:dropId/products/:productId/featured', async (req, res) => 
       });
     }
 
+    // Verify that the drop belongs to the authenticated store first
+    const [drop] = await db
+      .select()
+      .from(drops)
+      .where(
+        and(
+          eq(drops.id, dropId),
+          eq(drops.storeId, req.storeId),
+        ),
+      )
+      .limit(1);
+
+    if (!drop) {
+      return res.status(404).json({
+        success: false,
+        message: 'Drop not found.',
+      });
+    }
+
+    // Find the product assignment inside that drop
     const [product] = await db
       .select()
       .from(dropProducts)
@@ -231,24 +275,28 @@ router.patch('/drops/:dropId/products/:productId/featured', async (req, res) => 
       });
     }
 
-    const [drop] = await db
-      .select()
-      .from(drops)
-      .where(eq(drops.id, dropId))
-      .limit(1);
-
     await db
       .update(dropProducts)
       .set({ isFeatured })
-      .where(eq(dropProducts.id, productId));
+      .where(
+        and(
+          eq(dropProducts.id, productId),
+          eq(dropProducts.dropId, dropId),
+        ),
+      );
 
     const [updated] = await db
       .select()
       .from(dropProducts)
-      .where(eq(dropProducts.id, productId))
+      .where(
+        and(
+          eq(dropProducts.id, productId),
+          eq(dropProducts.dropId, dropId),
+        ),
+      )
       .limit(1);
 
-    if (drop && product.isFeatured !== isFeatured) {
+    if (product.isFeatured !== isFeatured) {
       await logActivity(
         drop.storeId,
         dropId,
@@ -265,6 +313,7 @@ router.patch('/drops/:dropId/products/:productId/featured', async (req, res) => 
     });
   } catch (error) {
     console.error('Featured product update error:', error);
+
     return res.status(500).json({
       success: false,
       message: 'Unable to update featured product.',

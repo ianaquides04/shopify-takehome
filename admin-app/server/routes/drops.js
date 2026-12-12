@@ -1,10 +1,9 @@
 import { Router } from 'express';
-import { eq, desc } from 'drizzle-orm';
+import { and, eq, desc } from 'drizzle-orm';
 import { db } from '../db.js';
 import {
   drops,
   dropProducts,
-  stores,
   activityLogs,
 } from '../db/schema.js';
 
@@ -24,10 +23,11 @@ async function logActivity(storeId, dropId, action, description) {
 router.get('/', async (req, res) => {
   try {
     const allDrops = await db
-      .select()
-      .from(drops)
-      .orderBy(desc(drops.createdAt));
-
+    .select()
+    .from(drops)
+    .where(eq(drops.storeId, req.storeId))
+    .orderBy(desc(drops.createdAt));
+    
     const result = await Promise.all(
       allDrops.map(async (drop) => {
         const products = await db
@@ -64,7 +64,12 @@ router.get('/:id', async (req, res) => {
     const [drop] = await db
       .select()
       .from(drops)
-      .where(eq(drops.id, dropId))
+      .where(
+        and(
+          eq(drops.id, dropId),
+          eq(drops.storeId, req.storeId),
+        ),
+      )
       .limit(1);
 
     if (!drop) {
@@ -104,17 +109,8 @@ router.post('/', async (req, res) => {
       });
     }
 
-    const [store] = await db.select().from(stores).limit(1);
-
-    if (!store) {
-      return res.status(400).json({
-        success: false,
-        message: 'No store is registered.',
-      });
-    }
-
     const [result] = await db.insert(drops).values({
-      storeId: store.id,
+      storeId: req.storeId,
       name: name.trim(),
       description: description || '',
       status: status || 'draft',
@@ -128,7 +124,7 @@ router.post('/', async (req, res) => {
       .where(eq(drops.id, result.insertId));
 
     await logActivity(
-      store.id,
+      req.storeId,
       createdDrop.id,
       'drop_created',
       `Created drop "${createdDrop.name}".`,
@@ -170,7 +166,12 @@ router.put('/:id', async (req, res) => {
     const [existing] = await db
       .select()
       .from(drops)
-      .where(eq(drops.id, dropId))
+      .where(
+        and(
+          eq(drops.id, dropId),
+          eq(drops.storeId, req.storeId),
+        ),
+      )
       .limit(1);
 
     if (!existing) {
@@ -192,12 +193,22 @@ router.put('/:id', async (req, res) => {
           endAt: endAt ? new Date(endAt) : null,
         }),
       })
-      .where(eq(drops.id, dropId));
+      .where(
+        and(
+          eq(drops.id, dropId),
+          eq(drops.storeId, req.storeId),
+        ),
+      )
 
     const [updatedDrop] = await db
       .select()
       .from(drops)
-      .where(eq(drops.id, dropId));
+      .where(
+        and(
+          eq(drops.id, dropId),
+          eq(drops.storeId, req.storeId),
+        ),
+      )
 
     const products = await db
       .select()
@@ -239,7 +250,12 @@ router.delete('/:id', async (req, res) => {
     const [existing] = await db
       .select()
       .from(drops)
-      .where(eq(drops.id, dropId))
+      .where(
+        and(
+          eq(drops.id, dropId),
+          eq(drops.storeId, req.storeId),
+        ),
+      )
       .limit(1);
 
     if (!existing) {
@@ -257,7 +273,14 @@ router.delete('/:id', async (req, res) => {
       `Deleted drop "${existing.name}".`,
     );
 
-    await db.delete(drops).where(eq(drops.id, dropId));
+    await db
+      .delete(drops)
+      .where(
+        and(
+          eq(drops.id, dropId),
+          eq(drops.storeId, req.storeId),
+        ),
+      );
 
     res.json({
       success: true,
