@@ -1,11 +1,26 @@
 import { Router } from 'express';
 import { eq, desc } from 'drizzle-orm';
 import { db } from '../db.js';
-import { drops, dropProducts, stores } from '../db/schema.js';
+import {
+  drops,
+  dropProducts,
+  stores,
+  activityLogs,
+} from '../db/schema.js';
 
 const router = Router();
 
-// GET all drops, including their assigned products
+// Reusable activity logger
+async function logActivity(storeId, dropId, action, description) {
+  await db.insert(activityLogs).values({
+    storeId,
+    dropId,
+    action,
+    description,
+  });
+}
+
+// GET all drops, including assigned products
 router.get('/', async (req, res) => {
   try {
     const allDrops = await db
@@ -20,20 +35,13 @@ router.get('/', async (req, res) => {
           .from(dropProducts)
           .where(eq(dropProducts.dropId, drop.id));
 
-        return {
-          ...drop,
-          products,
-        };
+        return { ...drop, products };
       }),
     );
 
-    res.json({
-      success: true,
-      data: result,
-    });
+    res.json({ success: true, data: result });
   } catch (error) {
     console.error('Failed to retrieve drops:', error);
-
     res.status(500).json({
       success: false,
       message: 'Unable to retrieve drops.',
@@ -41,7 +49,7 @@ router.get('/', async (req, res) => {
   }
 });
 
-// GET one drop, including its assigned products
+// GET one drop
 router.get('/:id', async (req, res) => {
   try {
     const dropId = Number(req.params.id);
@@ -73,14 +81,10 @@ router.get('/:id', async (req, res) => {
 
     res.json({
       success: true,
-      data: {
-        ...drop,
-        products,
-      },
+      data: { ...drop, products },
     });
   } catch (error) {
     console.error('Failed to retrieve drop:', error);
-
     res.status(500).json({
       success: false,
       message: 'Unable to retrieve drop.',
@@ -88,7 +92,7 @@ router.get('/:id', async (req, res) => {
   }
 });
 
-// CREATE a new drop
+// CREATE a drop
 router.post('/', async (req, res) => {
   try {
     const { name, description, status, startAt, endAt } = req.body;
@@ -123,13 +127,19 @@ router.post('/', async (req, res) => {
       .from(drops)
       .where(eq(drops.id, result.insertId));
 
+    await logActivity(
+      store.id,
+      createdDrop.id,
+      'drop_created',
+      `Created drop "${createdDrop.name}".`,
+    );
+
     res.status(201).json({
       success: true,
       data: { ...createdDrop, products: [] },
     });
   } catch (error) {
     console.error('Failed to create drop:', error);
-
     res.status(500).json({
       success: false,
       message: 'Unable to create drop.',
@@ -137,7 +147,7 @@ router.post('/', async (req, res) => {
   }
 });
 
-// UPDATE an existing drop
+// UPDATE a drop
 router.put('/:id', async (req, res) => {
   try {
     const dropId = Number(req.params.id);
@@ -150,7 +160,7 @@ router.put('/:id', async (req, res) => {
       });
     }
 
-    if (name !== undefined && !name.trim()) {
+    if (name !== undefined && (typeof name !== 'string' || !name.trim())) {
       return res.status(400).json({
         success: false,
         message: 'Drop name cannot be empty.',
@@ -194,13 +204,19 @@ router.put('/:id', async (req, res) => {
       .from(dropProducts)
       .where(eq(dropProducts.dropId, dropId));
 
+    await logActivity(
+      existing.storeId,
+      dropId,
+      'drop_updated',
+      `Updated drop "${updatedDrop.name}".`,
+    );
+
     res.json({
       success: true,
       data: { ...updatedDrop, products },
     });
   } catch (error) {
     console.error('Failed to update drop:', error);
-
     res.status(500).json({
       success: false,
       message: 'Unable to update drop.',
@@ -233,6 +249,14 @@ router.delete('/:id', async (req, res) => {
       });
     }
 
+    // Log before deleting because the drop reference becomes null.
+    await logActivity(
+      existing.storeId,
+      null,
+      'drop_deleted',
+      `Deleted drop "${existing.name}".`,
+    );
+
     await db.delete(drops).where(eq(drops.id, dropId));
 
     res.json({
@@ -241,7 +265,6 @@ router.delete('/:id', async (req, res) => {
     });
   } catch (error) {
     console.error('Failed to delete drop:', error);
-
     res.status(500).json({
       success: false,
       message: 'Unable to delete drop.',

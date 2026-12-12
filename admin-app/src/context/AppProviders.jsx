@@ -4,12 +4,18 @@ import { createInitialState, dataReducer } from './dataReducer.js';
 import { DEFAULT_SETTINGS } from '../lib/constants.js';
 import {
   fetchDrops,
+  fetchActivity,
+  fetchRecommendations,
   createDropRequest,
   updateDropRequest,
   deleteDropRequest,
   assignProductsRequest,
   removeProductRequest,
   updateFeaturedRequest,
+  updateRecommendationReadRequest,
+  markAllRecommendationsReadRequest,
+  dismissRecommendationRequest,
+  restoreRecommendationRequest,
 } from '../lib/api.js';
 import { useThemeState } from '../hooks/useTheme.js';
 import ToastViewport from '../components/common/ToastViewport.jsx';
@@ -34,10 +40,13 @@ function SettingsProvider({ children }) {
 
   useEffect(() => {
     const root = document.documentElement;
+
     if (settings.reduceMotion) root.setAttribute('data-motion', 'reduced');
     else root.removeAttribute('data-motion');
+
     if (settings.grain) root.removeAttribute('data-grain');
     else root.setAttribute('data-grain', 'off');
+
     if (settings.compact) root.setAttribute('data-density', 'compact');
     else root.removeAttribute('data-density');
 
@@ -64,12 +73,19 @@ function ToastProvider({ children }) {
   const [toasts, setToasts] = useState([]);
   const counter = useRef(0);
 
-  const dismiss = useCallback((id) => setToasts((list) => list.filter((t) => t.id !== id)), []);
+  const dismiss = useCallback((id) => {
+    setToasts((list) => list.filter((t) => t.id !== id));
+  }, []);
 
   const push = useCallback((message, options = {}) => {
     counter.current += 1;
     const id = counter.current;
-    setToasts((list) => [...list.slice(-3), { id, message, tone: 'default', duration: 5000, ...options }]);
+
+    setToasts((list) => [
+      ...list.slice(-3),
+      { id, message, tone: 'default', duration: 5000, ...options },
+    ]);
+
     return id;
   }, []);
 
@@ -94,155 +110,264 @@ function ToastProvider({ children }) {
 function DataProvider({ children }) {
   const [state, dispatch] = useReducer(dataReducer, undefined, createInitialState);
 
+  // Reload activity history from MySQL.
+  const refreshActivity = useCallback(async () => {
+    try {
+      const activity = await fetchActivity();
+      dispatch({ type: 'activity/load', activity });
+    } catch (error) {
+      console.error('Failed to refresh activity:', error);
+    }
+  }, []);
+
+  // Reload recommendations from the backend.
+  const refreshRecommendations = useCallback(async () => {
+    try {
+      const recommendations = await fetchRecommendations();
+      dispatch({ type: 'recommendations/load', recommendations });
+    } catch (error) {
+      console.error('Failed to refresh recommendations:', error);
+    }
+  }, []);
+
+  // Load drops, activity, and recommendations from the database.
   useEffect(() => {
     const controller = new AbortController();
 
-    async function loadDrops() {
-      try {
-        const drops = await fetchDrops(controller.signal);
-        dispatch({ type: 'drops/load', drops });
-      } catch (error) {
-        if (error.name !== 'AbortError') {
-          console.error('Failed to load drops from MySQL:', error);
-        }
+    async function loadData() {
+      const results = await Promise.allSettled([
+        fetchDrops(controller.signal),
+        fetchActivity(controller.signal),
+        fetchRecommendations(controller.signal),
+      ]);
+
+      if (controller.signal.aborted) return;
+
+      const [dropsResult, activityResult, recommendationsResult] = results;
+
+      if (dropsResult.status === 'fulfilled') {
+        dispatch({
+          type: 'drops/load',
+          drops: dropsResult.value,
+        });
+      } else {
+        console.error('Failed to load drops:', dropsResult.reason);
+      }
+
+      if (activityResult.status === 'fulfilled') {
+        dispatch({
+          type: 'activity/load',
+          activity: activityResult.value,
+        });
+      } else {
+        console.error('Failed to load activity:', activityResult.reason);
+      }
+
+      if (recommendationsResult.status === 'fulfilled') {
+        dispatch({
+          type: 'recommendations/load',
+          recommendations: recommendationsResult.value,
+        });
+      } else {
+        console.error('Failed to load recommendations:', recommendationsResult.reason);
       }
     }
 
-    loadDrops();
+    loadData();
 
     return () => controller.abort();
   }, []);
 
-  const ids = useRef({
-    drop: Math.max(...state.drops.map((d) => d.id)),
-    row: Math.max(...state.dropProducts.map((x) => x.id)),
-    log: Math.max(...state.activity.map((x) => x.id)),
-  });
+  const actions = useMemo(() => ({
+    async createDrop(values) {
+      const drop = await createDropRequest(values);
 
-  const actions = useMemo(() => {
-    const stamp = () => {
-      ids.current.log += 1;
-      return { logId: ids.current.log, now: new Date().toISOString() };
-    };
+      dispatch({
+        type: 'drop/create',
+        drop,
+      });
 
-    return {
-      async createDrop(values) {
-        const drop = await createDropRequest(values);
+      await Promise.all([
+        refreshActivity(),
+        refreshRecommendations(),
+      ]);
 
-        dispatch({
-          type: 'drop/create',
-          drop,
-          ...stamp(),
-        });
+      return drop;
+    },
 
-        return drop;
-      },
+    async updateDrop(id, changes) {
+      const updatedDrop = await updateDropRequest(id, changes);
 
-      async updateDrop(id, changes) {
-        const updatedDrop = await updateDropRequest(id, changes);
+      dispatch({
+        type: 'drop/update',
+        id,
+        changes: updatedDrop,
+      });
 
-        dispatch({
-          type: 'drop/update',
-          id,
-          changes: updatedDrop,
-          ...stamp(),
-        });
+      await Promise.all([
+        refreshActivity(),
+        refreshRecommendations(),
+      ]);
 
-        return updatedDrop;
-      },
+      return updatedDrop;
+    },
 
-      async deleteDrop(id) {
-        await deleteDropRequest(id);
+    async deleteDrop(id) {
+      await deleteDropRequest(id);
 
-        dispatch({
-          type: 'drop/delete',
-          id,
-          ...stamp(),
-        });
-      },
+      dispatch({
+        type: 'drop/delete',
+        id,
+      });
 
-      async assignProducts(dropId, items) {
-        const rows = await assignProductsRequest(dropId, items);
+      await Promise.all([
+        refreshActivity(),
+        refreshRecommendations(),
+      ]);
+    },
 
-        dispatch({
-          type: 'product/assign',
-          dropId,
-          rows,
-          ...stamp(),
-        });
+    async assignProducts(dropId, items) {
+      const rows = await assignProductsRequest(dropId, items);
 
-        return rows;
-      },
+      dispatch({
+        type: 'product/assign',
+        dropId,
+        rows,
+      });
 
-      async removeProduct(id) {
-        const row = state.dropProducts.find((item) => item.id === id);
+      await Promise.all([
+        refreshActivity(),
+        refreshRecommendations(),
+      ]);
 
-        if (!row) throw new Error('Product assignment not found.');
+      return rows;
+    },
 
-        await removeProductRequest(row.dropId, id);
+    async removeProduct(id) {
+      const row = state.dropProducts.find((item) => item.id === id);
 
-        dispatch({
-          type: 'product/remove',
-          id,
-          ...stamp(),
-        });
+      if (!row) throw new Error('Product assignment not found.');
 
-        return row;
-      },
+      await removeProductRequest(row.dropId, id);
 
-      async restoreProduct(row) {
-        const [restored] = await assignProductsRequest(row.dropId, [
-          {
-            shopifyProductId: row.shopifyProductId,
-            productTitle: row.productTitle,
-            productHandle: row.productHandle,
-            price: row.price,
-            inventoryQuantity: row.inventoryQuantity,
-          },
-        ]);
+      dispatch({
+        type: 'product/remove',
+        id,
+      });
 
-        if (!restored) {
-          throw new Error('Unable to restore this product.');
-        }
+      await Promise.all([
+        refreshActivity(),
+        refreshRecommendations(),
+      ]);
 
-        dispatch({
-          type: 'product/restore',
-          row: restored,
-          ...stamp(),
-        });
+      return row;
+    },
 
-        return restored;
-      },
+    async restoreProduct(row) {
+      const [restored] = await assignProductsRequest(row.dropId, [
+        {
+          shopifyProductId: row.shopifyProductId,
+          productTitle: row.productTitle,
+          productHandle: row.productHandle,
+          price: row.price,
+          inventoryQuantity: row.inventoryQuantity,
+        },
+      ]);
 
-      async toggleFeatured(id) {
-        const row = state.dropProducts.find((item) => item.id === id);
+      if (!restored) {
+        throw new Error('Unable to restore this product.');
+      }
 
-        if (!row) throw new Error('Product assignment not found.');
+      dispatch({
+        type: 'product/restore',
+        row: restored,
+      });
 
-        const updated = await updateFeaturedRequest(
-          row.dropId,
-          id,
-          !row.isFeatured,
-        );
+      await Promise.all([
+        refreshActivity(),
+        refreshRecommendations(),
+      ]);
 
-        dispatch({
-          type: 'product/toggleFeatured',
-          id,
-          ...stamp(),
-        });
+      return restored;
+    },
 
-        return updated;
-      },
+    async toggleFeatured(id) {
+      const row = state.dropProducts.find((item) => item.id === id);
 
-      setRecRead: (id, isRead) => dispatch({ type: 'rec/setRead', id, isRead }),
-      markAllRead: () => dispatch({ type: 'rec/markAllRead' }),
-      dismissRec: (id) => dispatch({ type: 'rec/dismiss', id }),
-      restoreRec: (rec) => dispatch({ type: 'rec/restore', rec }),
-      resetData: () => dispatch({ type: 'reset' }),
-    };
-  }, [state.dropProducts]);
+      if (!row) throw new Error('Product assignment not found.');
 
-  const value = useMemo(() => ({ ...state, ...actions }), [state, actions]);
+      const updated = await updateFeaturedRequest(
+        row.dropId,
+        id,
+        !row.isFeatured,
+      );
+
+      dispatch({
+        type: 'product/toggleFeatured',
+        id,
+      });
+
+      await Promise.all([
+        refreshActivity(),
+        refreshRecommendations(),
+      ]);
+
+      return updated;
+    },
+
+    // Recommendation actions now persist to MySQL.
+    async setRecRead(id, isRead) {
+      await updateRecommendationReadRequest(id, isRead);
+
+      dispatch({
+        type: 'rec/setRead',
+        id,
+        isRead,
+      });
+    },
+
+    async markAllRead() {
+      await markAllRecommendationsReadRequest();
+
+      dispatch({
+        type: 'rec/markAllRead',
+      });
+    },
+
+    async dismissRec(id) {
+      await dismissRecommendationRequest(id);
+
+      dispatch({
+        type: 'rec/dismiss',
+        id,
+      });
+    },
+
+    async restoreRec(rec) {
+      await restoreRecommendationRequest(rec.id);
+
+      dispatch({
+        type: 'rec/restore',
+        rec: {
+          ...rec,
+          isDismissed: false,
+        },
+      });
+
+      await refreshRecommendations();
+    },
+
+    resetData: () => dispatch({ type: 'reset' }),
+  }), [
+    state.dropProducts,
+    refreshActivity,
+    refreshRecommendations,
+  ]);
+
+  const value = useMemo(
+    () => ({ ...state, ...actions }),
+    [state, actions],
+  );
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
 }

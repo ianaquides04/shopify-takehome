@@ -15,18 +15,22 @@ export const createInitialState = () => ({
 
 /* Every action that changes data also writes an activity entry, the way the
    real backend will. Ids and timestamps are passed in so this stays pure. */
-const log = (state, { logId, now }, dropId, action, description) => ({
-  ...state,
-  activity: [
-    { id: logId, storeId: 1, dropId, action, description, createdAt: now },
-    ...state.activity,
-  ],
-});
+const log = (state) => state;
 
 const findDrop = (state, id) => state.drops.find((d) => d.id === id);
 
 export function dataReducer(state, action) {
   switch (action.type) {
+        case 'activity/load':
+      return {
+        ...state,
+        activity: action.activity,
+      };
+        case 'recommendations/load':
+      return {
+        ...state,
+        recommendations: action.recommendations,
+      };
         case 'drops/load': {
       const products = action.drops.flatMap((drop) =>
         (drop.products ?? []).map((product) => ({

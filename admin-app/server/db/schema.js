@@ -92,6 +92,7 @@ export const recommendations = mysqlTable('recommendations', {
   message: text('message').notNull(),
   score: int('score').default(0).notNull(),
   isRead: boolean('is_read').default(false).notNull(),
+  isDismissed: boolean('is_dismissed').default(false).notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 }, (table) => [
   index('recommendations_store_id_idx').on(table.storeId),

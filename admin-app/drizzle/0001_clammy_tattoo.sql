@@ -1,0 +1,1 @@
+ALTER TABLE `recommendations` ADD `is_dismissed` boolean DEFAULT false NOT NULL;

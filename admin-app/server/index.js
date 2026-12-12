@@ -4,6 +4,8 @@ import dotenv from 'dotenv';
 import { pool } from './db.js';
 import dropsRouter from './routes/drops.js';
 import productsRouter from './routes/products.js';
+import activityRouter from './routes/activity.js';
+import recommendationsRouter from './routes/recommendations.js';
 
 dotenv.config();
 
@@ -38,10 +40,13 @@ app.get('/api/db-health', async (req, res) => {
   }
 });
 
-// Drops API
+// API routes
 app.use('/api/drops', dropsRouter);
 app.use('/api', productsRouter);
+app.use('/api/activity', activityRouter);
+app.use('/api/recommendations', recommendationsRouter);
 
+// Start server
 app.listen(PORT, () => {
   console.log(`ODD Admin API running at http://localhost:${PORT}`);
 });

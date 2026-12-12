@@ -24,6 +24,12 @@ export async function fetchDbHealth(signal) {
   return request('/api/db-health', { signal });
 }
 
+// Activity
+export async function fetchActivity(signal) {
+  const result = await request('/api/activity', { signal });
+  return result.data;
+}
+
 // Drops
 export async function fetchDrops(signal) {
   const result = await request('/api/drops', { signal });
@@ -88,4 +94,35 @@ export async function updateFeaturedRequest(dropId, productId, isFeatured) {
   );
 
   return result.data;
+}
+
+// Recommendations
+export async function fetchRecommendations(signal) {
+  const result = await request('/api/recommendations', { signal });
+  return result.data;
+}
+
+export async function updateRecommendationReadRequest(id, isRead) {
+  return request(`/api/recommendations/${id}/read`, {
+    method: 'PATCH',
+    body: JSON.stringify({ isRead }),
+  });
+}
+
+export async function markAllRecommendationsReadRequest() {
+  return request('/api/recommendations/read-all', {
+    method: 'PATCH',
+  });
+}
+
+export async function dismissRecommendationRequest(id) {
+  return request(`/api/recommendations/${id}/dismiss`, {
+    method: 'PATCH',
+  });
+}
+
+export async function restoreRecommendationRequest(id) {
+  return request(`/api/recommendations/${id}/restore`, {
+    method: 'PATCH',
+  });
 }

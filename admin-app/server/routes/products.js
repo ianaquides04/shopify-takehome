@@ -1,9 +1,22 @@
 import { Router } from 'express';
 import { and, eq } from 'drizzle-orm';
 import { db } from '../db.js';
-import { drops, dropProducts } from '../db/schema.js';
+import {
+  drops,
+  dropProducts,
+  activityLogs,
+} from '../db/schema.js';
 
 const router = Router();
+
+async function logActivity(storeId, dropId, action, description) {
+  await db.insert(activityLogs).values({
+    storeId,
+    dropId,
+    action,
+    description,
+  });
+}
 
 // Assign products to a drop
 router.post('/drops/:id/products', async (req, res) => {
@@ -41,7 +54,9 @@ router.post('/drops/:id/products', async (req, res) => {
     const assigned = [];
 
     for (const item of products) {
-      if (!item.shopifyProductId || !item.productTitle) continue;
+      if (!item || !item.shopifyProductId || !item.productTitle) {
+        continue;
+      }
 
       const [existing] = await db
         .select()
@@ -49,7 +64,10 @@ router.post('/drops/:id/products', async (req, res) => {
         .where(
           and(
             eq(dropProducts.dropId, dropId),
-            eq(dropProducts.shopifyProductId, String(item.shopifyProductId)),
+            eq(
+              dropProducts.shopifyProductId,
+              String(item.shopifyProductId),
+            ),
           ),
         )
         .limit(1);
@@ -72,12 +90,24 @@ router.post('/drops/:id/products', async (req, res) => {
         .where(
           and(
             eq(dropProducts.dropId, dropId),
-            eq(dropProducts.shopifyProductId, String(item.shopifyProductId)),
+            eq(
+              dropProducts.shopifyProductId,
+              String(item.shopifyProductId),
+            ),
           ),
         )
         .limit(1);
 
-      if (created) assigned.push(created);
+      if (created) {
+        assigned.push(created);
+
+        await logActivity(
+          drop.storeId,
+          dropId,
+          'product_assigned',
+          `Added "${created.productTitle}" to "${drop.name}".`,
+        );
+      }
     }
 
     return res.status(201).json({
@@ -127,9 +157,24 @@ router.delete('/drops/:dropId/products/:productId', async (req, res) => {
       });
     }
 
+    const [drop] = await db
+      .select()
+      .from(drops)
+      .where(eq(drops.id, dropId))
+      .limit(1);
+
     await db
       .delete(dropProducts)
       .where(eq(dropProducts.id, productId));
+
+    if (drop) {
+      await logActivity(
+        drop.storeId,
+        dropId,
+        'product_removed',
+        `Removed "${product.productTitle}" from "${drop.name}".`,
+      );
+    }
 
     return res.json({
       success: true,
@@ -186,6 +231,12 @@ router.patch('/drops/:dropId/products/:productId/featured', async (req, res) => 
       });
     }
 
+    const [drop] = await db
+      .select()
+      .from(drops)
+      .where(eq(drops.id, dropId))
+      .limit(1);
+
     await db
       .update(dropProducts)
       .set({ isFeatured })
@@ -196,6 +247,17 @@ router.patch('/drops/:dropId/products/:productId/featured', async (req, res) => 
       .from(dropProducts)
       .where(eq(dropProducts.id, productId))
       .limit(1);
+
+    if (drop && product.isFeatured !== isFeatured) {
+      await logActivity(
+        drop.storeId,
+        dropId,
+        isFeatured ? 'product_featured' : 'product_unfeatured',
+        isFeatured
+          ? `Featured "${product.productTitle}" in "${drop.name}".`
+          : `Unfeatured "${product.productTitle}" in "${drop.name}".`,
+      );
+    }
 
     return res.json({
       success: true,
