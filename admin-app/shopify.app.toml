@@ -1,0 +1,19 @@
+# Learn more about configuring your app at https://shopify.dev/docs/apps/tools/cli/configuration
+
+client_id = "b4ffc275c931dd2b69822f1ec55bf1b2"
+application_url = "https://shopify.dev/apps/default-app-home"
+embedded = true
+name = "ODD Drop Manager"
+
+[webhooks]
+api_version = "2026-10"
+
+[access_scopes]
+scopes = "read_products"
+
+[auth]
+redirect_urls = ["https://shopify.dev/apps/default-app-home/api/auth"]
+
+[build]
+include_config_on_deploy = true
+automatically_update_urls_on_dev = true

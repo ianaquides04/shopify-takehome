@@ -16,9 +16,11 @@ import {
   markAllRecommendationsReadRequest,
   dismissRecommendationRequest,
   restoreRecommendationRequest,
+  authenticateShopifySessionRequest,
 } from '../lib/api.js';
 import { useThemeState } from '../hooks/useTheme.js';
 import ToastViewport from '../components/common/ToastViewport.jsx';
+
 
 const SETTINGS_KEY = 'odd-settings';
 
@@ -372,12 +374,74 @@ function DataProvider({ children }) {
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
 }
 
+function ShopifyAuthGate({ children }) {
+  const [status, setStatus] = useState('loading');
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+
+    authenticateShopifySessionRequest()
+      .then(() => {
+        if (active) {
+          setStatus('authenticated');
+        }
+      })
+      .catch((err) => {
+        if (active) {
+          setError(err.message);
+          setStatus('error');
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function handleRetry() {
+    setStatus('loading');
+    setError('');
+
+    try {
+      await authenticateShopifySessionRequest();
+      setStatus('authenticated');
+    } catch (err) {
+      setError(err.message);
+      setStatus('error');
+    }
+  }
+
+  if (status === 'loading') {
+    return (
+      <main style={{ padding: '2rem' }}>
+        Connecting to Shopify...
+      </main>
+    );
+  }
+
+  if (status === 'error') {
+    return (
+      <main style={{ padding: '2rem' }}>
+        <h2>Unable to connect to Shopify</h2>
+        <p>{error}</p>
+        <button onClick={handleRetry}>
+          Try again
+        </button>
+      </main>
+    );
+  }
+
+  return children;
+}
 export default function AppProviders({ children }) {
   return (
     <ThemeProvider>
       <SettingsProvider>
         <ToastProvider>
-          <DataProvider>{children}</DataProvider>
+          <ShopifyAuthGate>
+            <DataProvider>{children}</DataProvider>
+          </ShopifyAuthGate>
         </ToastProvider>
       </SettingsProvider>
     </ThemeProvider>

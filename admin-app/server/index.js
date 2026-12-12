@@ -1,13 +1,14 @@
 import express from 'express';
 import cors from 'cors';
-import dotenv from 'dotenv';
+import 'dotenv/config';
 import { pool } from './db.js';
 import dropsRouter from './routes/drops.js';
 import productsRouter from './routes/products.js';
 import activityRouter from './routes/activity.js';
 import recommendationsRouter from './routes/recommendations.js';
-
-dotenv.config();
+import authRouter from './routes/auth.js';
+import { verifyShopifySession } from './middleware/verify-shopify-session.js';
+import { resolveShopifyStore } from './middleware/resolve-shopify-store.js';
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -40,11 +41,19 @@ app.get('/api/db-health', async (req, res) => {
   }
 });
 
-// API routes
-app.use('/api/drops', dropsRouter);
-app.use('/api', productsRouter);
-app.use('/api/activity', activityRouter);
-app.use('/api/recommendations', recommendationsRouter);
+// Shopify authentication
+app.use('/api/auth', authRouter);
+
+// Protected Shopify API routes
+const requireShopifyStore = [
+  verifyShopifySession,
+  resolveShopifyStore,
+];
+
+app.use('/api/drops', ...requireShopifyStore, dropsRouter);
+app.use('/api', ...requireShopifyStore, productsRouter);
+app.use('/api/activity', ...requireShopifyStore, activityRouter);
+app.use('/api/recommendations', ...requireShopifyStore, recommendationsRouter);
 
 // Start server
 app.listen(PORT, () => {

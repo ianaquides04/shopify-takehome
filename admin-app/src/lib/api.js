@@ -1,5 +1,18 @@
-export const API_BASE =
-  import.meta.env.VITE_API_URL || 'http://localhost:3001';
+export const API_BASE = import.meta.env.VITE_API_URL || '';
+let shopifyAuthPromise = null;
+
+export function authenticateShopifySessionRequest() {
+  if (!shopifyAuthPromise) {
+    shopifyAuthPromise = request('/api/auth/session', {
+      method: 'POST',
+    }).catch((error) => {
+      shopifyAuthPromise = null;
+      throw error;
+    });
+  }
+
+  return shopifyAuthPromise;
+}
 
 async function request(endpoint, options = {}) {
   const response = await fetch(`${API_BASE}${endpoint}`, {
@@ -13,7 +26,9 @@ async function request(endpoint, options = {}) {
   const data = await response.json().catch(() => ({}));
 
   if (!response.ok) {
-    throw new Error(data.message || 'Something went wrong.');
+    throw new Error(
+      data.message || data.error || 'Something went wrong.',
+    );
   }
 
   return data;

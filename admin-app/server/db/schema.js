@@ -12,10 +12,20 @@ import {
 } from 'drizzle-orm/mysql-core';
 
 // 1. Shopify stores
+// 1. Shopify stores
 export const stores = mysqlTable('stores', {
   id: int('id').autoincrement().primaryKey(),
+
   shopDomain: varchar('shop_domain', { length: 255 }).notNull().unique(),
+
+  // Encrypted Shopify credentials
   accessToken: text('access_token'),
+  refreshToken: text('refresh_token'),
+
+  // Token expiration timestamps
+  accessTokenExpiresAt: timestamp('access_token_expires_at'),
+  refreshTokenExpiresAt: timestamp('refresh_token_expires_at'),
+
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
 });
