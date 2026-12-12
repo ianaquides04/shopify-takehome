@@ -6,6 +6,7 @@ import dropsRouter from './routes/drops.js';
 import productsRouter from './routes/products.js';
 import activityRouter from './routes/activity.js';
 import recommendationsRouter from './routes/recommendations.js';
+import shopifyProductsRouter from './routes/shopify-products.js';
 import authRouter from './routes/auth.js';
 import { verifyShopifySession } from './middleware/verify-shopify-session.js';
 import { resolveShopifyStore } from './middleware/resolve-shopify-store.js';
@@ -54,6 +55,7 @@ app.use('/api/drops', ...requireShopifyStore, dropsRouter);
 app.use('/api', ...requireShopifyStore, productsRouter);
 app.use('/api/activity', ...requireShopifyStore, activityRouter);
 app.use('/api/recommendations', ...requireShopifyStore, recommendationsRouter);
+app.use('/api/shopify', ...requireShopifyStore, shopifyProductsRouter);
 
 // Start server
 app.listen(PORT, () => {

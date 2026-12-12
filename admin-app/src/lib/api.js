@@ -81,6 +81,13 @@ export async function deleteDropRequest(id) {
 }
 
 // Products
+export async function fetchShopifyProducts(signal) {
+  const result = await request('/api/shopify/products', {
+    signal,
+  });
+
+  return result.data;
+}
 export async function assignProductsRequest(dropId, products) {
   const result = await request(`/api/drops/${dropId}/products`, {
     method: 'POST',
